@@ -12,6 +12,7 @@ COLLECTION_NAME = "Battery_Assembly"
 BATTERY_CENTER = Vector((1.55, 0.0, 0.18))
 BODY_SIZE = (0.075, 0.034, 0.016)
 POWER_CABLE_LENGTH = 0.060
+BALANCE_CABLE_LENGTH = 0.045
 
 
 def material(name, color, metallic=0.0, roughness=0.45):
@@ -152,36 +153,32 @@ def add_battery():
         yellow,
         0.0012,
     )
+    xt.rotation_euler.x = math.pi / 2
     move_to_assembly(xt, collection)
-    xt_mark = text_label("XT connector marking", "XT", xt.location + Vector((0.0, 0.0, 0.0045)), 0.0035, black)
+    xt_mark = text_label("XT connector marking", "XT", xt.location + Vector((0.0, 0.0, 0.0085)), 0.0035, black)
     xt_mark.rotation_euler = (0.0, 0.0, 0.0)
     move_to_assembly(xt_mark, collection)
 
-    balance_left = BATTERY_CENTER.x + 0.069
+    balance_left = rear.x + BALANCE_CABLE_LENGTH
     balance_end_y = BATTERY_CENTER.y + 0.040
-    for index in range(4):
-        z_offset = (index - 1.5) * 0.0012
+    balance_materials = (red, connector_white, dark)
+    for index, mat in enumerate(balance_materials):
+        z_offset = (index - 1) * 0.0012
         start = rear + Vector((0.0, 0.004 + index * 0.0015, z_offset))
-        end = Vector(
-            (
-                balance_left,
-                balance_end_y + (index - 1.5) * 0.0022,
-                BATTERY_CENTER.z + z_offset,
-            )
-        )
+        end = Vector((balance_left, balance_end_y + (index - 1) * 0.0022, BATTERY_CENTER.z + z_offset))
         points = [start, rear + Vector((0.022, 0.014 + index * 0.002, z_offset)), end]
         name = f"Balance lead {index + 1}"
-        mat = red if index == 0 else dark
-        wire = curve_between(name, points, 0.0013, mat)
+        wire = curve_between(name, points, 0.0008, mat)
         move_to_assembly(wire, collection)
 
     balance = bevelled_cube(
         "Balance connector",
-        BATTERY_CENTER + Vector((0.080, 0.040, 0.0)),
+        BATTERY_CENTER + Vector((0.0865, 0.040, 0.0)),
         (0.008, 0.008, 0.004),
         connector_white,
         0.0008,
     )
+    balance.rotation_euler.x = math.pi / 2
     move_to_assembly(balance, collection)
 
     for obj in collection.objects:
@@ -255,12 +252,14 @@ def write_command_report(collection):
         report.write("- XT60 connector body dimensions (user estimate): `16 x 16 x 8 mm`\n")
         report.write("- Balance connector body dimensions (user estimate): `8 x 8 x 4 mm`\n")
         report.write("- Power cable length (battery exit to XT60): `60 mm`\n")
+        report.write("- Balance cable length: `45 mm`\n")
+        report.write("- Balance wire order (top to bottom): `red, white, black`\n")
         report.write(f"- Saved Blender file: `{OUTPUT_BLEND}`\n")
         report.write(f"- Viewport-style capture: `{CAPTURE_PATH}`\n\n")
         report.write("## Refinements\n\n")
         report.write("- Moved the rating label onto the battery top face.\n")
         report.write("- Routed both power leads into the XT connector body.\n")
-        report.write("- Added four balance leads terminating at the balance connector.\n")
+        report.write("- Added three thin balance leads terminating at the balance connector.\n")
 
 
 if __name__ == "__main__":
