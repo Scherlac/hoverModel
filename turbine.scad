@@ -1,12 +1,11 @@
 // ==========================================
 // High-Efficiency 3D Mixed-Flow / Centrifugal Cyclone Blower
 // For T-Motor P1604 (PETG Print-Ready)
-// Upgrade:
-//   1. Clean forward-only multi-segment lofted diffuser from volute mouth to nozzle
-//      (zero rear bulge, zero side-wall notch/breakthrough)
-//   2. Per-outlet 2-axis exit angles: [horizontal_yaw_deg, vertical_pitch_deg]
-//      - horizontal_yaw_deg: 0 = pure tangential, + = radial outward turn
-//      - vertical_pitch_deg: 0 = level, - = angled downward into skirt plenum
+// Architecture:
+//   1. Housing Wall Export Ports: Clean tangential cylindrical ports with
+//      internal funnel cutouts into the volute scroll.
+//   2. Curved Outlet Pipes: Constant-diameter circular-arc pipes sweeping
+//      smoothly from each cylindrical export port to [horizontal_yaw, vertical_pitch].
 // ==========================================
 
 // --- Render Mode ---
@@ -58,27 +57,28 @@ intake_bell_h = 5.0;          // Smooth bellmouth entry height above impeller ey
 wire_slot_w = 5.5;
 wire_slot_h = 2.5;
 
-// --- Four Tangential Air Outlets & 2-Axis Exit Angles ---
+// --- Four Tangential Air Outlets & Curved Pipe Angles ---
 // Start azimuths on volute (12:00 = +Y = 90 deg, CCW swirl)
 small_outlet_angles = [150, 30];   // 10:00 and 2:00
 large_outlet_angles = [240, 300];  // 19:00 (7:00) and 17:00 (5:00)
 
-// Configurable final outlet exit angles: [horizontal_yaw_deg, vertical_pitch_deg]
+// Configurable final pipe exit angles: [horizontal_yaw_deg, vertical_pitch_deg]
 //   horizontal_yaw_deg: 0 = pure tangential, + = bends radially outward, - = bends inward
-//   vertical_pitch_deg: 0 = horizontal, - = tilts downward (e.g. into skirt), + = tilts upward
+//   vertical_pitch_deg: 0 = level horizontal, - = bends downward (into skirt), + = upward
 small_outlet_exit_angles = [
     [60, 0],    // 10:00 small outlet: [horizontal, vertical]
-    [110, 0]     //  2:00 small outlet: [horizontal, vertical]
+    [110, 0]    //  2:00 small outlet: [horizontal, vertical]
 ];
 large_outlet_exit_angles = [
-    [20, -25],  //  7:00 large outlet: [horizontal, vertical] (angled slightly outward & down)
-    [110, -25]   //  5:00 large outlet: [horizontal, vertical] (angled slightly outward & down)
+    [20, -25],  //  7:00 large outlet: [horizontal, vertical]
+    [110, -25]  //  5:00 large outlet: [horizontal, vertical]
 ];
 
-small_outlet_id = 6.5;
-large_outlet_id = 9.5;
-transition_len  = 10.0;       // Length of smooth curved transition section (mm)
-nozzle_straight_len = 8.0;    // Length of straight cylindrical tip after transition (mm)
+small_outlet_id     = 6.5;
+large_outlet_id     = 9.5;
+export_port_stub    = 3.0;    // Length of straight cylindrical export port on housing wall (mm)
+pipe_bend_radius    = 11.0;   // Centerline bend radius of the curved outlet pipe (mm)
+nozzle_straight_len = 7.0;    // Straight cylindrical nozzle tip length after curve (mm)
 
 $fn = 96;
 
@@ -333,7 +333,7 @@ module dynamic_conductor_ring(wall_add = 0, z_bot = chamber_bot_z, z_h = conduct
 }
 
 // ==========================================
-// Module 3: Open Contour-Hugging Shroud & Curved Diffuser Ports
+// Module 3: Housing Export Port + Curved Cylindrical Pipe
 // ==========================================
 module housing_upper_cap(wall_add = 0) {
     steps = 28;
@@ -367,97 +367,106 @@ module housing_upper_cap(wall_add = 0) {
         polygon(points = pts);
 }
 
-// Cross-section disc oriented along local X axis (perpendicular to flow)
-module diffuser_station(w, h, corner_r) {
-    cr = min(corner_r, min(w, h) * 0.49);
-    hull() {
-        for (dy = [-(w/2 - cr), (w/2 - cr)]) {
-            for (dz = [-(h/2 - cr), (h/2 - cr)]) {
-                translate([0, dy, dz])
+// Helper: compute curved pipe centerline point & tangent angles at parameter s in [0..1]
+// Sweeps a smooth circular arc from (0,0,0) heading +X to final [yaw_deg, pitch_deg]
+function pipe_arc_pos(s, yaw_deg, pitch_deg, R_arc) =
+    let(
+        yaw_rad   = yaw_deg * PI / 180,
+        pitch_rad = pitch_deg * PI / 180,
+        // Horizontal circular arc in XY (bending outward toward -Y for positive yaw_deg)
+        x_xy = (abs(yaw_deg) < 0.1)
+               ? R_arc * s
+               : (R_arc / abs(yaw_rad)) * sin(abs(yaw_deg) * s),
+        y_xy = (abs(yaw_deg) < 0.1)
+               ? 0
+               : -sign(yaw_deg) * (R_arc / abs(yaw_rad)) * (1 - cos(abs(yaw_deg) * s)),
+        // Scale XY projection by cos(pitch) and apply smooth vertical arc in Z
+        z_arc = (abs(pitch_deg) < 0.1)
+                ? 0
+                : sign(pitch_deg) * (R_arc / max(abs(pitch_rad), 0.1)) * (1 - cos(abs(pitch_deg) * s))
+    )
+    [x_xy * cos(pitch_deg * s * 0.5), y_xy * cos(pitch_deg * s * 0.5), z_arc];
+
+// 1) Cylindrical Export Port on the Housing Wall + Internal Funnel Cutout
+module housing_export_port(start_angle_deg, bore_d, is_outer) {
+    d = is_outer ? bore_d + 2 * wall_thickness : bore_d;
+    port_z = (chamber_bot_z + chamber_top_z) / 2;
+    r_peak = conductor_inner_r(start_angle_deg - 1.5);
+
+    // Center of the cylindrical port sits cleanly outside the volute scroll wall
+    y_port = -(r_peak + wall_thickness * 0.5 + bore_d * 0.35);
+
+    rotate([0, 0, start_angle_deg + 90]) {
+        if (is_outer) {
+            // Cylindrical export port collar extending out of the housing wall
+            translate([-2.0, y_port, port_z])
+                rotate([0, 90, 0])
+                    cylinder(h = export_port_stub + 2.0, d = d);
+        } else {
+            // Smooth conical funnel cutout inside the volute wall connecting into the cylinder bore
+            hull() {
+                // Inside volute mouth (slightly flared cone opening into scroll)
+                translate([-1.5, -(r_peak - (r_peak - r_imp_max) * 0.45), port_z])
                     rotate([0, 90, 0])
-                        cylinder(h = 0.15, r = cr, center = true, $fn = 24);
+                        cylinder(h = 0.2, d = bore_d * 1.25);
+
+                // Cylindrical port bore entry at housing wall
+                translate([1.5, y_port, port_z])
+                    rotate([0, 90, 0])
+                        cylinder(h = 0.2, d = bore_d);
             }
+            // Cylindrical bore through the export port stub
+            translate([1.4, y_port, port_z])
+                rotate([0, 90, 0])
+                    cylinder(h = export_port_stub - 1.0, d = bore_d);
         }
     }
 }
 
-// Forward-Only Curved Diffuser Outlet with 2-Axis Exit Angles [yaw_deg, pitch_deg]:
-// - Starts cleanly at x = 0 (exact tangent contact point, zero rear bulge)
-// - Curves smoothly outward past the volute wall (zero side-wall breakthrough)
-// - Turns smoothly into final [horizontal_yaw_deg, vertical_pitch_deg] orientation
-module outlet_port(start_angle_deg, exit_angles, bore_d, is_outer) {
-    yaw_end   = exit_angles[0]; // Horizontal angle offset (+ = radial outward)
-    pitch_end = exit_angles[1]; // Vertical angle offset (- = downward, + = upward)
-
-    w_add = is_outer ? 2 * wall_thickness : 0;
-    d = bore_d + w_add;
+// 2) Smooth Curved Cylindrical Pipe connected to the Housing Export Port
+module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer) {
+    yaw_end   = exit_angles[0];
+    pitch_end = exit_angles[1];
+    d = is_outer ? bore_d + 2 * wall_thickness : bore_d;
     port_z = (chamber_bot_z + chamber_top_z) / 2;
-
-    // Sample peak volute outer radius right at start_angle_deg (just before tongue)
     r_peak = conductor_inner_r(start_angle_deg - 1.5);
-    chan_w = (r_peak - r_imp_max);
-    chan_h = conductor_height;
+    y_port = -(r_peak + wall_thickness * 0.5 + bore_d * 0.35);
 
-    // Starting mouth at x = 0 sits completely inside the expanded volute channel
-    y_start = -(r_peak - chan_w * 0.48);
+    // Scale bend radius proportionally to total turn angle so sharp turns stay smooth
+    turn_mag = max(abs(yaw_end), abs(pitch_end));
+    arc_len  = max(6.0, pipe_bend_radius * (turn_mag / 45.0));
+    steps    = 20;
 
-    // End of transition shifts outward (-Y in local frame) so the round pipe clears the
-    // outer volute wall cleanly without slicing back into the scroll!
-    y_end_offset = -(r_peak + wall_thickness + bore_d * 0.45) - sin(max(0, yaw_end)) * (transition_len * 0.45);
-    z_end_offset = port_z + sin(pitch_end) * (transition_len * 0.55);
-
-    steps = 6;
     rotate([0, 0, start_angle_deg + 90]) {
-        // Multi-segment curved loft from volute mouth (s=0) to circular nozzle entry (s=1)
-        for (i = [0 : steps - 1]) {
-            s0 = i / steps;
-            s1 = (i + 1) / steps;
+        translate([export_port_stub, y_port, port_z]) {
+            // Smooth constant-diameter circular-arc pipe sweep
+            for (i = [0 : steps - 1]) {
+                s0 = i / steps;
+                s1 = (i + 1) / steps;
 
-            // Smooth cubic easing for position & orientation
-            e0 = s0 * s0 * (3 - 2 * s0);
-            e1 = s1 * s1 * (3 - 2 * s1);
+                p0 = pipe_arc_pos(s0, yaw_end, pitch_end, arc_len);
+                p1 = pipe_arc_pos(s1, yaw_end, pitch_end, arc_len);
 
-            x0 = transition_len * s0;
-            x1 = transition_len * s1;
+                hull() {
+                    translate(p0)
+                        rotate([0, -pitch_end * s0, -yaw_end * s0])
+                            rotate([0, 90, 0])
+                                cylinder(h = 0.15, d = d, center = true);
 
-            // Outward curve ensures pipe wall never clips back into the volute cylinder
-            y0 = y_start + (y_end_offset - y_start) * pow(s0, 0.85);
-            y1 = y_start + (y_end_offset - y_start) * pow(s1, 0.85);
-
-            z0 = port_z + (z_end_offset - port_z) * e0;
-            z1 = port_z + (z_end_offset - port_z) * e1;
-
-            yaw0   = -yaw_end * e0;
-            yaw1   = -yaw_end * e1;
-            pitch0 = -pitch_end * e0;
-            pitch1 = -pitch_end * e1;
-
-            // Morph cross-section from rounded-rectangle volute mouth -> pure circle
-            w0 = (chan_w * 0.92 + w_add) * (1 - e0) + d * e0;
-            w1 = (chan_w * 0.92 + w_add) * (1 - e1) + d * e1;
-
-            h0 = (chan_h * 0.92 + w_add) * (1 - e0) + d * e0;
-            h1 = (chan_h * 0.92 + w_add) * (1 - e1) + d * e1;
-
-            cr0 = 2.0 * (1 - e0) + (d * 0.5) * e0;
-            cr1 = 2.0 * (1 - e1) + (d * 0.5) * e1;
-
-            hull() {
-                translate([x0, y0, z0])
-                    rotate([0, pitch0, yaw0])
-                        diffuser_station(w = w0, h = h0, corner_r = cr0);
-
-                translate([x1, y1, z1])
-                    rotate([0, pitch1, yaw1])
-                        diffuser_station(w = w1, h = h1, corner_r = cr1);
+                    translate(p1)
+                        rotate([0, -pitch_end * s1, -yaw_end * s1])
+                            rotate([0, 90, 0])
+                                cylinder(h = 0.15, d = d, center = true);
+                }
             }
-        }
 
-        // Straight cylindrical outlet nozzle extending along final [yaw_end, pitch_end]
-        translate([transition_len, y_end_offset, z_end_offset]) {
-            rotate([0, -pitch_end, -yaw_end]) {
-                rotate([0, 90, 0]) {
-                    cylinder(h = nozzle_straight_len + (is_outer ? 0 : 1.5), d = d);
+            // Straight cylindrical nozzle tip at the end of the curved pipe
+            p_end = pipe_arc_pos(1.0, yaw_end, pitch_end, arc_len);
+            translate(p_end) {
+                rotate([0, -pitch_end, -yaw_end]) {
+                    rotate([0, 90, 0]) {
+                        cylinder(h = nozzle_straight_len + (is_outer ? 0 : 1.5), d = d);
+                    }
                 }
             }
         }
@@ -490,12 +499,14 @@ module blower_housing() {
                 );
             }
 
-            // 4. Four smooth-curved 2-axis tangential outlet ports (outer walls)
+            // 4. Cylindrical export ports on housing wall + connected curved pipes (outer)
             for (idx = [0 : len(small_outlet_angles) - 1]) {
-                outlet_port(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = true);
+                housing_export_port(small_outlet_angles[idx], small_outlet_id, is_outer = true);
+                curved_outlet_pipe(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = true);
             }
             for (idx = [0 : len(large_outlet_angles) - 1]) {
-                outlet_port(large_outlet_angles[idx], large_outlet_exit_angles[idx], large_outlet_id, is_outer = true);
+                housing_export_port(large_outlet_angles[idx], large_outlet_id, is_outer = true);
+                curved_outlet_pipe(large_outlet_angles[idx], large_outlet_exit_angles[idx], large_outlet_id, is_outer = true);
             }
         }
 
@@ -544,12 +555,14 @@ module blower_housing() {
         translate([-wire_slot_w / 2, -(max_volute_r + 4), -0.5])
             cube([wire_slot_w, max_volute_r + 4, wire_slot_h + 0.5]);
 
-        // 7. Four smooth-curved 2-axis tangential outlet bores (inner airflow channels)
+        // 7. Cylindrical export port funnel cutouts + curved pipe bores (inner)
         for (idx = [0 : len(small_outlet_angles) - 1]) {
-            outlet_port(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = false);
+            housing_export_port(small_outlet_angles[idx], small_outlet_id, is_outer = false);
+            curved_outlet_pipe(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = false);
         }
         for (idx = [0 : len(large_outlet_angles) - 1]) {
-            outlet_port(large_outlet_angles[idx], large_outlet_exit_angles[idx], large_outlet_id, is_outer = false);
+            housing_export_port(large_outlet_angles[idx], large_outlet_id, is_outer = false);
+            curved_outlet_pipe(large_outlet_angles[idx], large_outlet_exit_angles[idx], large_outlet_id, is_outer = false);
         }
     }
 }
