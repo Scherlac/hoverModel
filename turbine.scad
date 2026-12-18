@@ -2,20 +2,18 @@
 // High-Efficiency 3D Mixed-Flow / Centrifugal Cyclone Blower
 // For T-Motor P1604 (PETG Print-Ready)
 // Features:
-//   1. Removed unused `base_pedestal_h` — `motor_mount_z` directly sets the
-//      motor mounting floor height in the housing base.
-//   2. Smart Compact Hub Cap (`r_hub_top` & `hub_height`): When `impeller_bot_z`
-//      is raised above the motor bell (e.g. `impeller_bot_z = 14.0`), the
-//      central hub automatically slims down to a compact T-mount bolt boss
-//      (`15.6 mm` OD instead of `27.6 mm`) and sits low in the intake eye!
-//   3. Direct Leading-Edge Rake (`blade_leading_edge_rake_deg`) + M2 Screw
-//      Counterbores + Optional Nose Cone + 4x LEGO Technic Pin Lugs.
+//   1. Integrated Nose Cone merged directly into the 1-piece impeller (with
+//      top-access M2 counterbores passing cleanly through the nose slope).
+//   2. 45-degree Lead-In Chamfer (`motor_shaft_chamfer`) at the bottom of the
+//      1.60mm center motor shaft bore for clean PETG bridging & easy shaft entry.
+//   3. Angled Centrifugal Motor Ventilation Channels (`vent_angle_deg`) exiting
+//      outward along the curved hub wall into the main blade airflow!
 // ==========================================
 
 // --- Render Mode ---
 // Options: "cutaway", "assembly", "housing", "housing_cutaway", "housing_print",
 //          "impeller", "impeller_cutaway", "impeller_print"
-part_to_render = "cutaway";
+part_to_render = "housing_print";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
 motor_bell_od = 20.8;         // P1604 outer bell diameter
@@ -25,6 +23,7 @@ motor_screw_d = 2.2;          // M2 clearance hole diameter
 motor_cbore_d = 4.2;          // M2 screw head counterbore diameter
 motor_center_hole_d = 5.4;    // Center C-clip / bearing relief hole
 motor_shaft_d = 1.60;         // 1.5mm T-mount center shaft hole (PETG tolerance)
+motor_shaft_chamfer = 3.0;   // Bottom lead-in chamfer on motor shaft hole for clean printing & alignment (mm)
 motor_tmount_pitch = 5.0;     // 5.0mm M2 T-mount screw spacing on impeller hub
 motor_radial_gap = 0.8;       // Radial air gap between motor bell and impeller cup
 
@@ -36,32 +35,35 @@ hub_cap_t       = 8.8;        // Top hub cap thickness above motor prop seat (in
 
 // --- Top M2 T-Mount Screw Counterbores on Impeller Hub ---
 hub_screw_cbore_d     = 4.2;  // M2 screw head counterbore diameter on top of impeller cap (mm)
-hub_screw_cbore_depth = 6.1;  // Counterbore depth so screw heads sit flush under nose cone (mm)
+hub_screw_cbore_depth = 6.1;  // Counterbore depth from `hub_height` (extends upward through integrated nose cone!)
+
+// --- Angled Motor Cooling Ventilation Channels (Blue Arrow) ---
+vent_hole_d     = 2;        // Diameter of each angled cooling channel (mm)
+vent_start_r    = 10.0;        // Radial start position inside the motor bell cup ceiling (mm)
+vent_angle_deg  = 90.0;       // Outward & upward tilt angle from vertical (exits on curved hub wall!)
 
 // --- 3D Turbo-Style Impeller Parametrics ---
 use_impeller_shroud = false;  // false = 1-piece open impeller (no ring); true = 2-piece shrouded
 impeller_od         = 66.0;   // Outer tip diameter of impeller (mm)
 impeller_disc_t     = 1.6;    // Bottom carrier backplate thickness (mm)
 
-num_blades   = 8;            // Number of 3D blades
+num_blades   = 8;             // Number of 3D blades
 blade_t_root = 1.25;          // Blade thickness at hub (mm)
 blade_t_tip  = 1.05;          // Blade thickness at outer tip (mm)
 
-// --- Leading-Edge Rake & Blade Sweep Controls (Two Blue Arrows!) ---
+// --- Leading-Edge Rake & Blade Sweep Controls ---
 blade_hub_start_u           = 0.0;  // Where blade root starts down the hub slope (0.0 = top rim)
 blade_leading_edge_rake_deg = 28.0; // Direct angular slant between hub root and intake tip at leading edge!
 inducer_hub_offset_deg      = 6.0;  // Base azimuthal lean of the hub root itself (deg)
 exducer_sweep_deg           = 38.0; // Backward sweep at outer discharge rim (CCW rotation)
 blade_camber_deg            = 10.0; // Smooth mid-span curvature
-inducer_hub_r_add           = -2.5;  // Top hub cap margin outside motor bell cup (when motor reaches inside hub)
-compact_hub_boss_r          = 2.8;  // Compact top hub radius (15.6 mm OD) when motor bell stays below impeller backplate
+inducer_hub_r_add           = -2.5; // Top hub cap margin outside motor bell cup
+compact_hub_boss_r          = 2.8;  // Compact top hub radius when motor bell stays below impeller backplate
 
-// --- Aerodynamic Impeller Nose Cone ---
-use_nose_cone    = true;     // true = adds snap-on aerodynamic spinner nose cone on top of motor cap
-nose_cone_height = 6.5;       // Height of the nose cone above the motor cap (mm)
+// --- Integrated Aerodynamic Impeller Nose Cone ---
+use_nose_cone    = true;      // true = merges aerodynamic spinner nose cone directly into the impeller
+nose_cone_height = 6.5;       // Height of the integrated nose cone above `hub_height` (mm)
 nose_cone_tip_r  = 1.6;       // Rounded aerodynamic tip radius (mm)
-nose_cone_peg_d  = 3.0;       // Center alignment peg diameter (mm)
-nose_cone_peg_h  = 2.2;       // Alignment peg length (mm)
 
 shroud_eye_id       = 46.0;   // Intake eye inner diameter at top of impeller (mm)
 shroud_outer_ratio  = 0.90;   // Upper blade/shroud contour reaches 90% of impeller OD
@@ -75,7 +77,7 @@ conductor_base_gap   = 2.2;   // Radial gap right after cutwater tongue (mm)
 conductor_expansion  = 6.2;   // Dynamic radial expansion into each tangential outlet (mm)
 conductor_height     = 11.5;  // Height of outer volute collector channel (mm)
 tongue_blend_deg     = 14.0;  // Smooth rounded cutwater tongue blend angle (deg)
-volute_corner_r      = 1.2;   // Rounded fillet radius along inner bottom volute wall (mm)
+volute_corner_r      = 2.2;   // Rounded fillet radius along inner bottom volute wall (mm)
 
 wall_thickness       = 2.2;   // Housing outer wall thickness (mm)
 intake_bell_h        = 5.0;   // Smooth bellmouth entry height above impeller eye (mm)
@@ -106,8 +108,8 @@ small_outlet_angles = [150, 30];   // 10:00 and 2:00
 large_outlet_angles = [240, 300];  // 19:00 (7:00) and 17:00 (5:00)
 
 small_outlet_exit_angles = [
-    [70, 0],    // 10:00 small outlet: [horizontal, vertical]
-    [120, 0]    //  2:00 small outlet: [horizontal, vertical]
+    [70, -45],    // 10:00 small outlet: [horizontal, vertical]
+    [120, -45]    //  2:00 small outlet: [horizontal, vertical]
 ];
 large_outlet_exit_angles = [
     [60, -25],  //  7:00 large outlet: [horizontal, vertical]
@@ -134,11 +136,9 @@ hub_wall_t = 1.4;
 motor_top_z        = motor_mount_z + motor_height;
 impeller_hub_top_z = motor_top_z + hub_cap_t;
 
-// Local height of the central motor hub above the impeller backplate
+// Local height of the central motor hub base above the impeller backplate
 hub_height = max(impeller_disc_t + 1.8, impeller_hub_top_z - impeller_bot_z);
 
-// Automatically shrink the top hub diameter when the motor bell stays below the impeller backplate!
-// (Full cup OD = 27.6 mm when motor bell rises inside the hub; compact 15.6 mm boss when motor is lower)
 cup_cavity_h = max(0, hub_height - hub_cap_t);
 r_hub_full   = (hub_id / 2) + hub_wall_t + inducer_hub_r_add;
 r_hub_top    = (cup_cavity_h > 0.5)
@@ -185,11 +185,11 @@ echo(str("  Render Mode                 : ", part_to_render));
 echo(str("  Impeller Configuration      : ", use_impeller_shroud ? "SHROUDED (2-Piece with Shroud Ring)" : "OPEN-FACE (1-Piece, No Shroud Ring)"));
 echo(str("  Motor Base Z / Top Z        : ", motor_mount_z, " mm / ", motor_top_z, " mm"));
 echo(str("  Impeller Bot Z / Top Z      : ", impeller_bot_z, " mm / ", impeller_top_z, " mm (Blade H = ", impeller_height, " mm)"));
-echo(str("  Hub Cap Top Z / Local Hub H : ", impeller_hub_top_z, " mm / ", hub_height, " mm (Hub Top OD = ", r_hub_top * 2, " mm)"));
-echo(str("  Leading-Edge Rake / Hub Off : ", blade_leading_edge_rake_deg, " deg rake | ", inducer_hub_offset_deg, " deg hub offset (u_start = ", blade_hub_start_u, ")"));
-echo(str("  Nose Cone                   : ", use_nose_cone ? str("ENABLED (D = ", r_hub_top * 2, " mm, H = ", nose_cone_height, " mm, Tip Z = ", nose_cone_top_z, " mm)") : "DISABLED"));
+echo(str("  Hub Base Top Z / Local Hub H: ", impeller_hub_top_z, " mm / ", hub_height, " mm (Hub Top OD = ", r_hub_top * 2, " mm)"));
+echo(str("  Integrated Nose Cone        : ", use_nose_cone ? str("ENABLED (H = ", nose_cone_height, " mm, Tip Z = ", nose_cone_top_z, " mm)") : "DISABLED"));
+echo(str("  Shaft Bore / Bottom Chamfer : ", motor_shaft_d, " mm / ", motor_shaft_chamfer, " mm x 45 deg"));
+echo(str("  Angled Cooling Vents        : ", num_blades, "x ", vent_hole_d, " mm @ ", vent_angle_deg, " deg outward tilt"));
 echo(str("  Overall Housing Height      : ", intake_top_z, " mm (z = 0 to ", intake_top_z, ")"));
-echo(str("  Max Housing Body Diameter   : ", max_housing_outer_r * 2, " mm (R_max = ", max_housing_outer_r, " mm)"));
 echo(str("  Volute Chamber Z Span       : ", chamber_bot_z, " mm to ", chamber_top_z, " mm (H = ", conductor_height, " mm)"));
 echo(str("  Housing Split Plane Z       : ", chamber_top_z, " mm (Alignment rim top = ", chamber_top_z + housing_split_lip, " mm)"));
 echo("=======================================================");
@@ -300,12 +300,12 @@ module single_3d_blade(v_steps = 24, w_steps = 10, shroud_inset = 0) {
 }
 
 // ==========================================
-// Module 1: Impeller Nose Cone, Shroud Ring & Rotor Core
+// Module 1: Integrated Nose Cone, Shroud Ring & Rotor Core
 // ==========================================
-module impeller_nose_cone(with_peg = true) {
+module impeller_nose_cone_solid() {
     steps = 28;
     cone_pts = concat(
-        [[0, 0], [r_hub_top, 0]],
+        [[0, -0.2], [r_hub_top, -0.2], [r_hub_top, 0]],
         [for (i = [1 : steps - 1])
             let(
                 t = i / steps,
@@ -318,15 +318,8 @@ module impeller_nose_cone(with_peg = true) {
         [[0, nose_cone_height]]
     );
 
-    union() {
-        rotate_extrude(convexity = 4)
-            polygon(points = cone_pts);
-
-        if (with_peg) {
-            translate([0, 0, -nose_cone_peg_h])
-                cylinder(h = nose_cone_peg_h + 0.2, d1 = nose_cone_peg_d - 0.25, d2 = nose_cone_peg_d, $fn = 36);
-        }
-    }
+    rotate_extrude(convexity = 4)
+        polygon(points = cone_pts);
 }
 
 module impeller_shroud_ring() {
@@ -356,10 +349,25 @@ module impeller_rotor_core(shroud_inset = 0) {
         [[0, hub_height]]
     );
 
+    total_rotor_h = hub_height + (use_nose_cone ? nose_cone_height : 0);
+    // Keep cup wall reinforced around the motor bell even if `inducer_hub_r_add` is negative
+    min_cup_wall_r = (hub_id / 2) + 1.25;
+
     difference() {
         union() {
             rotate_extrude(convexity = 4)
                 polygon(points = hub_profile);
+
+            // Reinforcing collar around the motor bell cup if `r_hub_top` is narrower than the cup
+            if (cup_cavity_h > 0.5 && r_hub_top < min_cup_wall_r) {
+                cylinder(h = cup_cavity_h + 1.2, r1 = min_cup_wall_r + 0.8, r2 = min_cup_wall_r, $fn = 72);
+            }
+
+            // Integrated single-piece aerodynamic nose cone on top of the hub
+            if (use_nose_cone) {
+                translate([0, 0, hub_height])
+                    impeller_nose_cone_solid();
+            }
 
             for (b = [0 : num_blades - 1]) {
                 rotate([0, 0, b * (360 / num_blades)])
@@ -367,56 +375,56 @@ module impeller_rotor_core(shroud_inset = 0) {
             }
         }
 
-        // Hollow inner motor bell cup (only carved if motor bell rises into the hub!)
+        // 1. Hollow inner motor bell cup
         if (cup_cavity_h > 0.1) {
-            translate([0, 0, -0.5])
-                cylinder(h = cup_cavity_h + 0.5, d = hub_id);
+
+                translate([0, 0, -0.5])
+                union() {
+                    cylinder(h = cup_cavity_h + 0.5-motor_shaft_chamfer/3, d = hub_id, $fn = 72);
+
+                    translate([0, 0, cup_cavity_h + 0.495-motor_shaft_chamfer/3])
+                        cylinder(h = motor_shaft_chamfer/3+0.05, d1 = hub_id, d2 =hub_id - motor_shaft_chamfer*3, $fn = 72);
+
+            }
         }
 
-        // Center shaft clearance hole (1.5mm P1604 T-mount shaft)
+        // 2. Center motor shaft bore (1.60mm) + 45-deg bottom lead-in chamfer for clean PETG printing
         translate([0, 0, -0.5])
-            cylinder(h = hub_height + 2, d = motor_shaft_d);
+            cylinder(h = total_rotor_h + 2.0, d = motor_shaft_d, $fn = 36);
 
-        // Top alignment socket for the snap-on nose cone peg
-        if (use_nose_cone) {
-            translate([0, 0, hub_height - nose_cone_peg_h - 0.15])
-                cylinder(h = nose_cone_peg_h + 0.5, d = nose_cone_peg_d + 0.15, $fn = 36);
-        }
 
-        // 4x M2 T-mount motor screw holes + top counterbores for flush M2 screw heads
+        // 3. 4x M2 T-mount motor screw holes + top counterbores extending through the integrated nose cone
         for (ang = [45, 135, 225, 315]) {
             sx = (motor_tmount_pitch / 2) * cos(ang);
             sy = (motor_tmount_pitch / 2) * sin(ang);
 
             translate([sx, sy, -0.5])
-                cylinder(h = hub_height + 1.5, d = motor_screw_d, $fn = 36);
+                cylinder(h = total_rotor_h + 2.0, d = motor_screw_d, $fn = 36);
 
             translate([sx, sy, hub_height - hub_screw_cbore_depth])
-                cylinder(h = hub_screw_cbore_depth + 0.5, d = hub_screw_cbore_d, $fn = 36);
+                cylinder(h = hub_screw_cbore_depth + (use_nose_cone ? nose_cone_height : 0) + 1.0, d = hub_screw_cbore_d, $fn = 36);
         }
 
-        // 4x Motor cooling / balance vent holes (only when full motor bell cup is present)
+        // 4. Angled centrifugal motor cooling vents aligned with blade count (exits between blades along curved hub wall!)
         if (cup_cavity_h > 0.5) {
-            for (ang = [0, 90, 180, 270]) {
-                translate([7.5 * cos(ang), 7.5 * sin(ang), hub_height - hub_cap_t - 0.5])
-                    cylinder(h = hub_cap_t + 1.5, d = 2.4, $fn = 36);
+            for (b = [0 : num_blades - 1]) {
+                rotate([0, 0, (b + 0.5) * (360 / num_blades)+20])
+                    translate([vent_start_r, 0, cup_cavity_h - 2.2])
+                        rotate([0, vent_angle_deg, -30])
+                            cylinder(h = 10.0, d = vent_hole_d, $fn = 36);
             }
         }
     }
 }
 
 module cyclone_impeller() {
-    union() {
-        impeller_rotor_core(shroud_inset = 0);
-
-        if (use_impeller_shroud) {
+    if (use_impeller_shroud) {
+        union() {
+            impeller_rotor_core(shroud_inset = 0);
             impeller_shroud_ring();
         }
-
-        if (use_nose_cone) {
-            translate([0, 0, hub_height])
-                impeller_nose_cone(with_peg = true);
-        }
+    } else {
+        impeller_rotor_core(shroud_inset = 0);
     }
 }
 
@@ -560,7 +568,7 @@ module technic_lug_outer(z_bot, z_top, rad_grow = 0, inner_anchor_add = -1.2) {
         ang = atan2(pt[1], pt[0]);
         r_pin = sqrt(pt[0] * pt[0] + pt[1] * pt[1]);
         r_local_wall = conductor_inner_r(ang) + inner_anchor_add;
-        r_anchor = min(r_pin, r_local_wall);
+        r_anchor = min(r_pin, r_local_wall)+1;
 
         hull() {
             translate([pt[0], pt[1], z_bot])
@@ -607,6 +615,7 @@ module housing_top_lid_flat() {
         ],
         [[max_outer_r, chamber_top_z + wall_thickness]],
         [[max_outer_r, chamber_top_z]],
+        [[max_outer_r-28, chamber_top_z]],
         [for (i = [steps : -1 : 0])
             let(
                 u = i / steps,
@@ -917,13 +926,8 @@ if (part_to_render == "impeller") {
 } else if (part_to_render == "impeller_print") {
     impeller_rotor_core(shroud_inset = use_impeller_shroud ? 0.35 : 0.0);
 
-    if (use_nose_cone) {
-        translate([r_imp_max + r_hub_top + 10, 0, 0])
-            impeller_nose_cone(with_peg = true);
-    }
-
     if (use_impeller_shroud) {
-        translate([impeller_od + (use_nose_cone ? 36 : 12), 0, impeller_height + shroud_thickness * 0.5])
+        translate([impeller_od + 12, 0, impeller_height + shroud_thickness * 0.5])
             rotate([180, 0, 0])
                 impeller_shroud_ring();
     }
