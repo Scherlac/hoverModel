@@ -6,7 +6,7 @@
 //   "assembly"         - Full assembled blower + impeller
 //   "housing"          - Complete housing (1-piece view)
 //   "housing_cutaway"  - Housing-only cross-section
-//   "housing_print"    - 2-piece PETG print layout (Base Volute + Flat Top Lid)
+//   "housing_print"    - 2-piece PETG print layout (Flat-Bottom Base + Flat-Mating Lid)
 //   "impeller"         - Complete impeller (1-piece view)
 //   "impeller_cutaway" - Impeller-only cross-section
 //   "impeller_print"   - 2-piece PETG print layout (Rotor Core + Flipped Shroud Ring)
@@ -73,13 +73,13 @@ small_outlet_exit_angles = [
     [110, 0]    //  2:00 small outlet: [horizontal, vertical]
 ];
 large_outlet_exit_angles = [
-    [60, -25],  //  7:00 large outlet: [horizontal, vertical]
-    [120, -25]  //  5:00 large outlet: [horizontal, vertical]
+    [20, -25],  //  7:00 large outlet: [horizontal, vertical]
+    [110, -25]  //  5:00 large outlet: [horizontal, vertical]
 ];
 
 // Weighted blend between air velocity tangent (0 deg) and target horizontal angle:
-port_weight_M = 1.0;
-port_weight_N = 2.2;
+port_weight_M = 1.8;
+port_weight_N = 1.0;
 
 small_outlet_id     = 6.5;
 large_outlet_id     = 9.5;
@@ -110,9 +110,50 @@ z_shroud_out = impeller_height * shroud_exit_z_ratio;      // 8.4 mm
 chamber_bot_z = impeller_bot_z - backplate_z_gap;          // 5.7 mm
 chamber_top_z = chamber_bot_z + conductor_height;          // 17.2 mm
 intake_top_z  = impeller_top_z + intake_bell_h;            // 29.2 mm
+port_center_z = (chamber_bot_z + chamber_top_z) / 2;       // 11.45 mm
+
+min_volute_inner_r = r_imp_max + conductor_base_gap;
+max_volute_inner_r = r_imp_max + conductor_base_gap + conductor_expansion * 1.15;
+max_housing_outer_r = max_volute_inner_r + wall_thickness;
 
 function calc_port_yaw(target_yaw) =
     (port_weight_M * 0.0 + port_weight_N * target_yaw) / (port_weight_M + port_weight_N);
+
+// ==========================================
+// Console Readout of Major Calculated Dimensions
+// ==========================================
+echo("=======================================================");
+echo(" CYCLONE BLOWER - CALCULATED DIMENSIONS SUMMARY (mm)");
+echo("=======================================================");
+echo(str("  Render Mode                 : ", part_to_render));
+echo(str("  Overall Housing Height      : ", intake_top_z, " mm (z = 0 to ", intake_top_z, ")"));
+echo(str("  Max Housing Body Diameter   : ", max_housing_outer_r * 2, " mm (R_max = ", max_housing_outer_r, " mm)"));
+echo(str("  Volute Inner Radius Range   : ", min_volute_inner_r, " mm to ", max_volute_inner_r, " mm"));
+echo(str("  Volute Chamber Z Span       : ", chamber_bot_z, " mm to ", chamber_top_z, " mm (H = ", conductor_height, " mm)"));
+echo(str("  Housing Split Plane Z       : ", chamber_top_z, " mm (Bottom lip top = ", chamber_top_z + housing_split_lip, " mm)"));
+echo(str("  Top Lid Height (Printed)    : ", intake_top_z - chamber_top_z, " mm"));
+echo(str("  Outlet Port Centerline Z    : ", port_center_z, " mm"));
+echo("-------------------------------------------------------");
+echo(str("  Motor Cavity Bore ID        : ", motor_bell_od + 1.6, " mm (Motor OD = ", motor_bell_od, " mm)"));
+echo(str("  Motor Top Z / Hub Cap Top Z : ", motor_top_z, " mm / ", impeller_hub_top_z, " mm"));
+echo(str("  Impeller OD / Total Height  : ", impeller_od, " mm / ", impeller_height, " mm"));
+echo(str("  Impeller Z Span in Housing  : ", impeller_bot_z, " mm to ", impeller_top_z, " mm"));
+echo(str("  Impeller Cup ID / Hub Top R : ", hub_id, " mm / ", r_hub_top, " mm"));
+echo(str("  Intake Eye ID / Bell Top ID : ", shroud_eye_id, " mm / ", shroud_eye_id + 2 * shroud_running_gap + 3.5, " mm"));
+echo("-------------------------------------------------------");
+echo(str("  Small Outlets (ID = ", small_outlet_id, " mm, OD = ", small_outlet_id + 2 * wall_thickness, " mm):"));
+for (i = [0 : len(small_outlet_angles) - 1]) {
+    echo(str("    Port ", i + 1, " @ ", small_outlet_angles[i], " deg -> Port Yaw = ",
+             round(calc_port_yaw(small_outlet_exit_angles[i][0]) * 10) / 10,
+             " deg | Final [Yaw, Pitch] = ", small_outlet_exit_angles[i]));
+}
+echo(str("  Large Outlets (ID = ", large_outlet_id, " mm, OD = ", large_outlet_id + 2 * wall_thickness, " mm):"));
+for (i = [0 : len(large_outlet_angles) - 1]) {
+    echo(str("    Port ", i + 1, " @ ", large_outlet_angles[i], " deg -> Port Yaw = ",
+             round(calc_port_yaw(large_outlet_exit_angles[i][0]) * 10) / 10,
+             " deg | Final [Yaw, Pitch] = ", large_outlet_exit_angles[i]));
+}
+echo("=======================================================");
 
 // ==========================================
 // Seamless Meridional Hub & Shroud Profiles
@@ -342,9 +383,6 @@ module dynamic_conductor_ring(wall_add = 0, z_bot = chamber_bot_z, z_h = conduct
             polygon(points = pts);
 }
 
-// Watertight outward-normal polyhedron for the volute inner cavity:
-// - Bottom inner floor corner has a smooth quarter-circle fillet (volute_corner_r)
-// - Top alignment lip has a smooth rounded lead-in chamfer (lip_chamfer_r)
 module filleted_volute_cavity(include_outer_lip = true) {
     seg = 180;
     rf = volute_corner_r;
@@ -355,10 +393,9 @@ module filleted_volute_cavity(include_outer_lip = true) {
     f_steps = 5;
     c_steps = 4;
 
-    // Monotonically increasing Z profile from chamber_bot_z to top_z
     prof_floor_fillet = [
         for (j = [0 : f_steps])
-            let(a = 90 * (j / f_steps)) // j=0: [-rf, bot_z] -> j=f_steps: [0, bot_z + rf]
+            let(a = 90 * (j / f_steps))
             [-rf * (1 - sin(a)), chamber_bot_z + rf * (1 - cos(a))]
     ];
 
@@ -392,7 +429,6 @@ module filleted_volute_cavity(include_outer_lip = true) {
     c_bot_idx = num_prof * seg;
     c_top_idx = num_prof * seg + 1;
 
-    // Outward-pointing normals (counter-clockwise when viewed from outside the solid)
     side_faces = [
         for (p = [0 : num_prof - 2])
             for (i = [0 : seg - 1])
@@ -576,12 +612,11 @@ module housing_export_port(start_angle_deg, exit_angles, bore_d, is_outer) {
     port_yaw   = calc_port_yaw(target_yaw);
 
     d = is_outer ? bore_d + 2 * wall_thickness : bore_d;
-    port_z = (chamber_bot_z + chamber_top_z) / 2;
     r_peak = conductor_inner_r(start_angle_deg - 1.5);
     y_pivot = -(r_peak - bore_d * 0.28);
 
     rotate([0, 0, start_angle_deg + 90]) {
-        translate([0, y_pivot, port_z]) {
+        translate([0, y_pivot, port_center_z]) {
             rotate([0, 0, -port_yaw]) {
                 if (is_outer) {
                     translate([-bore_d * 0.5, 0, 0])
@@ -613,7 +648,6 @@ module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer) {
     rem_yaw      = target_yaw - port_yaw;
 
     d = is_outer ? bore_d + 2 * wall_thickness : bore_d;
-    port_z = (chamber_bot_z + chamber_top_z) / 2;
     r_peak = conductor_inner_r(start_angle_deg - 1.5);
     y_pivot = -(r_peak - bore_d * 0.28);
 
@@ -621,7 +655,7 @@ module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer) {
     arc_len  = max(5.0, pipe_bend_radius * (turn_mag / 45.0));
 
     rotate([0, 0, start_angle_deg + 90]) {
-        translate([0, y_pivot, port_z]) {
+        translate([0, y_pivot, port_center_z]) {
             rotate([0, 0, -port_yaw]) {
                 translate([export_port_stub - 0.1, 0, 0]) {
                     fast_swept_pipe(
@@ -640,7 +674,7 @@ module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer) {
 }
 
 // ==========================================
-// Module 4: Housing Base, Top Lid & Assembly
+// Module 4: Flat-Bottom Housing Base, Top Lid & Assembly
 // ==========================================
 module blower_housing_base(include_outer_lip = true) {
     half_sq = motor_mount_sq / 2;
@@ -649,17 +683,14 @@ module blower_housing_base(include_outer_lip = true) {
 
     difference(convexity = 10) {
         union() {
-            // 1. Motor pedestal column
-            cylinder(h = chamber_bot_z + wall_thickness, d = motor_bell_od + 2 * wall_thickness + 3.0);
-
-            // 2. Dynamic expanding volute collector outer shell
+            // 1. Solid flat-bottom outer volute shell (fills all the way down to z = 0!)
             dynamic_conductor_ring(
                 wall_add = wall_thickness,
-                z_bot = chamber_bot_z - wall_thickness,
-                z_h = (top_z - chamber_bot_z) + wall_thickness
+                z_bot = 0,
+                z_h = top_z
             );
 
-            // 3. Cylindrical export ports + connected curved pipes (outer)
+            // 2. Cylindrical export ports + connected curved pipes (outer)
             for (idx = [0 : len(small_outlet_angles) - 1]) {
                 housing_export_port(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = true);
                 curved_outlet_pipe(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = true);
@@ -695,7 +726,7 @@ module blower_housing_base(include_outer_lip = true) {
                 cylinder(h = base_pedestal_h + 1.0, d = 2.6);
         }
 
-        // 4. Wire routing slot
+        // 4. Wire routing slot (runs cleanly through the solid bottom plate from motor bore to outer edge)
         translate([-wire_slot_w / 2, -(max_volute_r + 4), -0.5])
             cube([wire_slot_w, max_volute_r + 4, wire_slot_h + 0.5]);
 
@@ -719,10 +750,10 @@ module blower_housing() {
 }
 
 module housing_print_parts() {
-    // 1. Bottom Volute Base upright with raised outer alignment ring & inner fillets
+    // 1. Bottom Volute Base upright with a 100% flat bottom on z = 0
     blower_housing_base(include_outer_lip = true);
 
-    // 2. Top Shroud Lid flipped upside-down with a 100% dead-flat mating face on the bed
+    // 2. Top Shroud Lid flipped upside-down with a 100% dead-flat mating face on z = 0
     translate([r_imp_max * 2 + 38, 0, chamber_top_z])
         rotate([180, 0, 0])
             housing_top_lid_solid(outer_inset = 0.0);
