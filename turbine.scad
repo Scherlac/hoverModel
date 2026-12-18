@@ -1,19 +1,18 @@
 // ==========================================
 // High-Efficiency 3D Mixed-Flow / Centrifugal Cyclone Blower
 // For T-Motor P1604 (PETG Print-Ready)
-// Render Modes:
-//   "cutaway"          - Full assembly cross-section
-//   "assembly"         - Full assembled blower + impeller
-//   "housing"          - Complete housing (1-piece view)
-//   "housing_cutaway"  - Housing-only cross-section
-//   "housing_print"    - 2-piece PETG print layout (Flat-Bottom Base + Flat-Mating Lid)
-//   "impeller"         - Complete impeller (1-piece view)
-//   "impeller_cutaway" - Impeller-only cross-section
-//   "impeller_print"   - 2-piece PETG print layout (Rotor Core + Flipped Shroud Ring)
+// Features:
+//   1. 4x LEGO Technic Vertical Pin Lugs on an exact 8.0mm grid
+//      (80.0 mm x 64.0 mm = 10 x 8 studs) connecting bottom housing to
+//      LEGO Technic chassis AND aligning/snapping the top shroud lid!
+//   2. Weighted cylindrical export ports + curved pipes [yaw, pitch].
+//   3. Flat-bottom base & dead-flat mating top lid for support-free printing.
 // ==========================================
 
 // --- Render Mode ---
-part_to_render = "housing_print";
+// Options: "cutaway", "assembly", "housing", "housing_cutaway", "housing_print",
+//          "impeller", "impeller_cutaway", "impeller_print"
+part_to_render = "housing_cutaway";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
 motor_bell_od = 20.8;         // P1604 outer bell diameter
@@ -63,23 +62,32 @@ housing_split_lip = 1.4;      // Raised outer ring height on bottom housing part
 wire_slot_w = 5.5;
 wire_slot_h = 2.5;
 
+// --- LEGO Technic Vertical Pin Mounting & Lid Alignment Lugs ---
+technic_pitch   = 8.0;        // Standard LEGO Technic grid pitch (mm)
+technic_grid_x  = 4;          // 5 studs from center -> +/- 40.0 mm (80.0 mm span = 10 studs)
+technic_grid_y  = 4S;          // 4 studs from center -> +/- 32.0 mm (64.0 mm span = 8 studs)
+technic_bore_d  = 4.85;       // Technic pin bore diameter (PETG crisp snap fit)
+technic_cbore_d = 6.25;       // Technic pin collar/flange recess diameter (mm)
+technic_cbore_h = 0.85;       // Recess depth at split plane & outer faces (mm)
+technic_lug_od  = 9.6;        // Outer boss diameter around each Technic pin hole (mm)
+technic_lid_h   = 6.4;        // Height of Technic lug on top lid (1L = 8.0mm, 0.8L = 6.4mm)
+
 // --- Four Tangential Air Outlets & Weighted Curved Pipe Angles ---
 small_outlet_angles = [150, 30];   // 10:00 and 2:00
 large_outlet_angles = [240, 300];  // 19:00 (7:00) and 17:00 (5:00)
 
 // Configurable final pipe exit angles: [target_horizontal_yaw_deg, target_vertical_pitch_deg]
 small_outlet_exit_angles = [
-    [60, 0],    // 10:00 small outlet: [horizontal, vertical]
-    [110, 0]    //  2:00 small outlet: [horizontal, vertical]
+    [70, 0],    // 10:00 small outlet: [horizontal, vertical]
+    [120, 0]    //  2:00 small outlet: [horizontal, vertical]
 ];
 large_outlet_exit_angles = [
-    [20, -25],  //  7:00 large outlet: [horizontal, vertical]
-    [110, -25]  //  5:00 large outlet: [horizontal, vertical]
+    [60, -25],  //  7:00 large outlet: [horizontal, vertical]
+    [120, -25]  //  5:00 large outlet: [horizontal, vertical]
 ];
 
-// Weighted blend between air velocity tangent (0 deg) and target horizontal angle:
-port_weight_M = 1.8;
-port_weight_N = 1.0;
+port_weight_M = 1.0;
+port_weight_N = 2.2;
 
 small_outlet_id     = 6.5;
 large_outlet_id     = 9.5;
@@ -116,6 +124,16 @@ min_volute_inner_r = r_imp_max + conductor_base_gap;
 max_volute_inner_r = r_imp_max + conductor_base_gap + conductor_expansion * 1.15;
 max_housing_outer_r = max_volute_inner_r + wall_thickness;
 
+// 4 LEGO Technic Pin Coordinates on exact 8.0mm grid
+tech_x = technic_grid_x * technic_pitch; // 40.0 mm
+tech_y = technic_grid_y * technic_pitch; // 32.0 mm
+technic_pin_coords = [
+    [ tech_x,  tech_y],
+    [-tech_x,  tech_y],
+    [-tech_x, -tech_y],
+    [ tech_x, -tech_y]
+];
+
 function calc_port_yaw(target_yaw) =
     (port_weight_M * 0.0 + port_weight_N * target_yaw) / (port_weight_M + port_weight_N);
 
@@ -133,6 +151,11 @@ echo(str("  Volute Chamber Z Span       : ", chamber_bot_z, " mm to ", chamber_t
 echo(str("  Housing Split Plane Z       : ", chamber_top_z, " mm (Bottom lip top = ", chamber_top_z + housing_split_lip, " mm)"));
 echo(str("  Top Lid Height (Printed)    : ", intake_top_z - chamber_top_z, " mm"));
 echo(str("  Outlet Port Centerline Z    : ", port_center_z, " mm"));
+echo("-------------------------------------------------------");
+echo(str("  LEGO Technic Pin Grid       : ", tech_x * 2, " mm x ", tech_y * 2, " mm (", technic_grid_x * 2, " x ", technic_grid_y * 2, " studs)"));
+echo(str("  Technic Pin Coordinates     : [+/-", tech_x, ", +/-", tech_y, "] mm (R = ", round(sqrt(tech_x*tech_x + tech_y*tech_y)*10)/10, " mm)"));
+echo(str("  Technic Bore / Collar ID    : ", technic_bore_d, " mm / ", technic_cbore_d, " mm"));
+echo(str("  Total Lug Stack Height      : ", chamber_top_z + technic_lid_h, " mm (Base = ", chamber_top_z, " mm + Lid = ", technic_lid_h, " mm -> fits 3L 24mm Technic Pin!)"));
 echo("-------------------------------------------------------");
 echo(str("  Motor Cavity Bore ID        : ", motor_bell_od + 1.6, " mm (Motor OD = ", motor_bell_od, " mm)"));
 echo(str("  Motor Top Z / Hub Cap Top Z : ", motor_top_z, " mm / ", impeller_hub_top_z, " mm"));
@@ -327,7 +350,7 @@ module cyclone_impeller() {
 }
 
 // ==========================================
-// Module 2: Smooth Dynamic Volute Conductor + Proper Outward-Normal Fillet
+// Module 2: Smooth Dynamic Volute Conductor + Outward-Normal Fillet
 // ==========================================
 function sector_scale(idx) =
     (idx == 0) ? 0.72 :
@@ -465,7 +488,42 @@ module filleted_volute_cavity(include_outer_lip = true) {
 }
 
 // ==========================================
-// Module 3: Dead-Flat Top Lid + Weighted Cylindrical Export Port
+// Module 3: LEGO Technic Vertical Pin Lugs (Base & Lid)
+// ==========================================
+module technic_lug_outer(z_bot, z_top) {
+    for (pt = technic_pin_coords) {
+        ang = atan2(pt[1], pt[0]);
+        // Smooth gusseted ear bridging from the housing wall out to the Technic pin boss
+        hull() {
+            translate([pt[0], pt[1], z_bot])
+                cylinder(h = z_top - z_bot, d = technic_lug_od, $fn = 48);
+
+            translate([(min_volute_inner_r - 2.0) * cos(ang),
+                       (min_volute_inner_r - 2.0) * sin(ang),
+                       z_bot])
+                cylinder(h = z_top - z_bot, d = technic_lug_od + 2.5, $fn = 36);
+        }
+    }
+}
+
+module technic_lug_bores(z_bot, z_top) {
+    for (pt = technic_pin_coords) {
+        // Through-bore for standard 4.8mm Technic pin
+        translate([pt[0], pt[1], z_bot - 0.5])
+            cylinder(h = (z_top - z_bot) + 1.0, d = technic_bore_d, $fn = 36);
+
+        // Bottom collar / snap flange recess (0.85 mm deep)
+        translate([pt[0], pt[1], z_bot - 0.2])
+            cylinder(h = technic_cbore_h + 0.2, d = technic_cbore_d, $fn = 36);
+
+        // Top collar / snap flange recess (0.85 mm deep)
+        translate([pt[0], pt[1], z_top - technic_cbore_h])
+            cylinder(h = technic_cbore_h + 0.2, d = technic_cbore_d, $fn = 36);
+    }
+}
+
+// ==========================================
+// Module 4: Dead-Flat Top Lid + Weighted Cylindrical Export Port
 // ==========================================
 module housing_top_lid_solid(outer_inset = 0) {
     steps = 24;
@@ -498,14 +556,25 @@ module housing_top_lid_solid(outer_inset = 0) {
         [[r_shroud_in + shroud_running_gap, intake_top_z]]
     );
 
-    intersection() {
-        rotate_extrude(convexity = 4)
-            polygon(points = pts);
-        dynamic_conductor_ring(
-            wall_add = wall_thickness - outer_inset,
-            z_bot = chamber_top_z - 0.5,
-            z_h = intake_top_z - chamber_top_z + 5.0
-        );
+    difference(convexity = 8) {
+        union() {
+            // Main contoured upper shroud & bellmouth lid
+            intersection() {
+                rotate_extrude(convexity = 4)
+                    polygon(points = pts);
+                dynamic_conductor_ring(
+                    wall_add = wall_thickness - outer_inset,
+                    z_bot = chamber_top_z - 0.5,
+                    z_h = intake_top_z - chamber_top_z + 5.0
+                );
+            }
+
+            // 4x LEGO Technic Pin Alignment & Snap Lugs (flat bottom at chamber_top_z)
+            technic_lug_outer(z_bot = chamber_top_z, z_top = chamber_top_z + technic_lid_h);
+        }
+
+        // Carve out the 4x Technic pin holes + top/bottom snap recesses
+        technic_lug_bores(z_bot = chamber_top_z, z_top = chamber_top_z + technic_lid_h);
     }
 }
 
@@ -606,7 +675,6 @@ module fast_swept_pipe(diam, yaw_end, pitch_end, arc_len, straight_len, steps = 
     );
 }
 
-// 1) Cylindrical Export Port angled at weighted port_yaw = (M*0 + N*target_yaw)/(M+N)
 module housing_export_port(start_angle_deg, exit_angles, bore_d, is_outer) {
     target_yaw = exit_angles[0];
     port_yaw   = calc_port_yaw(target_yaw);
@@ -640,7 +708,6 @@ module housing_export_port(start_angle_deg, exit_angles, bore_d, is_outer) {
     }
 }
 
-// 2) Smooth Curved Cylindrical Pipe connected to the Cylindrical Export Port
 module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer) {
     target_yaw   = exit_angles[0];
     target_pitch = exit_angles[1];
@@ -674,7 +741,7 @@ module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer) {
 }
 
 // ==========================================
-// Module 4: Flat-Bottom Housing Base, Top Lid & Assembly
+// Module 5: Flat-Bottom Housing Base, Top Lid & Assembly
 // ==========================================
 module blower_housing_base(include_outer_lip = true) {
     half_sq = motor_mount_sq / 2;
@@ -683,14 +750,17 @@ module blower_housing_base(include_outer_lip = true) {
 
     difference(convexity = 10) {
         union() {
-            // 1. Solid flat-bottom outer volute shell (fills all the way down to z = 0!)
+            // 1. Solid flat-bottom outer volute shell (z = 0 to top_z)
             dynamic_conductor_ring(
                 wall_add = wall_thickness,
                 z_bot = 0,
                 z_h = top_z
             );
 
-            // 2. Cylindrical export ports + connected curved pipes (outer)
+            // 2. 4x LEGO Technic Pin Lugs (flat on z = 0 up to split plane chamber_top_z)
+            technic_lug_outer(z_bot = 0, z_top = chamber_top_z);
+
+            // 3. Cylindrical export ports + connected curved pipes (outer)
             for (idx = [0 : len(small_outlet_angles) - 1]) {
                 housing_export_port(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = true);
                 curved_outlet_pipe(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = true);
@@ -705,11 +775,14 @@ module blower_housing_base(include_outer_lip = true) {
         // 1. Rounded-fillet volute inner air channel + chamfered top alignment lip
         filleted_volute_cavity(include_outer_lip = include_outer_lip);
 
-        // 2. Motor bell clearance bore
+        // 2. 4x LEGO Technic vertical pin bores + top/bottom collar recesses
+        technic_lug_bores(z_bot = 0, z_top = chamber_top_z);
+
+        // 3. Motor bell clearance bore
         translate([0, 0, base_pedestal_h])
             cylinder(h = impeller_bot_z - base_pedestal_h - 0.6, d = motor_bell_od + 1.6);
 
-        // 3. Center C-clip relief & 4x M2 mount holes + cooling vents
+        // 4. Center C-clip relief & 4x M2 mount holes + cooling vents
         translate([0, 0, -0.5])
             cylinder(h = base_pedestal_h + 1.0, d = motor_center_hole_d);
 
@@ -726,11 +799,11 @@ module blower_housing_base(include_outer_lip = true) {
                 cylinder(h = base_pedestal_h + 1.0, d = 2.6);
         }
 
-        // 4. Wire routing slot (runs cleanly through the solid bottom plate from motor bore to outer edge)
+        // 5. Wire routing slot
         translate([-wire_slot_w / 2, -(max_volute_r + 4), -0.5])
             cube([wire_slot_w, max_volute_r + 4, wire_slot_h + 0.5]);
 
-        // 5. Outlet bores
+        // 6. Outlet bores
         for (idx = [0 : len(small_outlet_angles) - 1]) {
             housing_export_port(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = false);
             curved_outlet_pipe(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = false);
@@ -754,7 +827,7 @@ module housing_print_parts() {
     blower_housing_base(include_outer_lip = true);
 
     // 2. Top Shroud Lid flipped upside-down with a 100% dead-flat mating face on z = 0
-    translate([r_imp_max * 2 + 38, 0, chamber_top_z])
+    translate([r_imp_max * 2 + 46, 0, chamber_top_z])
         rotate([180, 0, 0])
             housing_top_lid_solid(outer_inset = 0.0);
 }
@@ -780,8 +853,8 @@ if (part_to_render == "impeller") {
 } else if (part_to_render == "housing_cutaway") {
     difference() {
         blower_housing();
-        translate([-85, -85, -5])
-            cube([170, 85, intake_top_z + 10]);
+        translate([-95, -95, -5])
+            cube([190, 95, intake_top_z + 10]);
     }
 } else if (part_to_render == "housing_print") {
     housing_print_parts();
@@ -798,7 +871,7 @@ if (part_to_render == "impeller") {
                 translate([0, 0, impeller_bot_z])
                     cyclone_impeller();
         }
-        translate([-85, -85, -5])
-            cube([170, 85, intake_top_z + 10]);
+        translate([-95, -95, -5])
+            cube([190, 95, intake_top_z + 10]);
     }
 }
