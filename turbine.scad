@@ -2,17 +2,17 @@
 // High-Efficiency 3D Mixed-Flow / Centrifugal Cyclone Blower
 // For T-Motor P1604 (PETG Print-Ready)
 // Features:
-//   1. 4x LEGO Technic Vertical Pin Lugs on an exact 8.0mm grid
-//      (80.0 mm x 64.0 mm = 10 x 8 studs) connecting bottom housing to
-//      LEGO Technic chassis AND aligning/snapping the top shroud lid!
-//   2. Weighted cylindrical export ports + curved pipes [yaw, pitch].
-//   3. Flat-bottom base & dead-flat mating top lid for support-free printing.
+//   1. Flexible Per-Pin LEGO Technic Grid Coordinates (`technic_pin_grid_coords`)
+//      in 8.0mm stud units — move any individual pin independently!
+//   2. Gussets anchored cleanly to the local outer volute wall (zero intrusion
+//      into the volute air scroll or top intake bellmouth).
+//   3. Weighted cylindrical export ports + curved pipes [yaw, pitch].
 // ==========================================
 
 // --- Render Mode ---
 // Options: "cutaway", "assembly", "housing", "housing_cutaway", "housing_print",
 //          "impeller", "impeller_cutaway", "impeller_print"
-part_to_render = "housing_cutaway";
+part_to_render = "housing_print";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
 motor_bell_od = 20.8;         // P1604 outer bell diameter
@@ -62,15 +62,24 @@ housing_split_lip = 1.4;      // Raised outer ring height on bottom housing part
 wire_slot_w = 5.5;
 wire_slot_h = 2.5;
 
-// --- LEGO Technic Vertical Pin Mounting & Lid Alignment Lugs ---
+// --- Flexible LEGO Technic Vertical Pin Mounting & Lid Alignment Lugs ---
 technic_pitch   = 8.0;        // Standard LEGO Technic grid pitch (mm)
-technic_grid_x  = 4;          // 5 studs from center -> +/- 40.0 mm (80.0 mm span = 10 studs)
-technic_grid_y  = 4S;          // 4 studs from center -> +/- 32.0 mm (64.0 mm span = 8 studs)
+
+// Define each Technic pin position in grid units [grid_x, grid_y] (multiplied by technic_pitch = 8.0 mm).
+// Tip: Keep sqrt(gx^2 + gy^2) * 8.0 >= 49.0 mm so the lug stays cleanly outside the 44.1mm volute wall!
+// Examples: [5, 4] -> [40, 32] mm (R=51.2mm), [5, 3] -> [40, 24] mm (R=46.6mm), [4, 5] -> [32, 40] mm (R=51.2mm)
+technic_pin_grid_coords = [
+    [ 5,  4],   // Top-Right lug    (+40.0 mm, +32.0 mm)
+    [-5,  4],   // Top-Left lug     (-40.0 mm, +32.0 mm)
+    [-5, -4],   // Bottom-Left lug  (-40.0 mm, -32.0 mm)
+    [ 5, -4]    // Bottom-Right lug (+40.0 mm, -32.0 mm)
+];
+
 technic_bore_d  = 4.85;       // Technic pin bore diameter (PETG crisp snap fit)
 technic_cbore_d = 6.25;       // Technic pin collar/flange recess diameter (mm)
 technic_cbore_h = 0.85;       // Recess depth at split plane & outer faces (mm)
 technic_lug_od  = 9.6;        // Outer boss diameter around each Technic pin hole (mm)
-technic_lid_h   = 6.4;        // Height of Technic lug on top lid (1L = 8.0mm, 0.8L = 6.4mm)
+technic_lid_h   = 3.6;        // Sleek low-profile Technic lug height on top lid (mm)
 
 // --- Four Tangential Air Outlets & Weighted Curved Pipe Angles ---
 small_outlet_angles = [150, 30];   // 10:00 and 2:00
@@ -124,14 +133,10 @@ min_volute_inner_r = r_imp_max + conductor_base_gap;
 max_volute_inner_r = r_imp_max + conductor_base_gap + conductor_expansion * 1.15;
 max_housing_outer_r = max_volute_inner_r + wall_thickness;
 
-// 4 LEGO Technic Pin Coordinates on exact 8.0mm grid
-tech_x = technic_grid_x * technic_pitch; // 40.0 mm
-tech_y = technic_grid_y * technic_pitch; // 32.0 mm
+// Convert Technic grid units to mm coordinates
 technic_pin_coords = [
-    [ tech_x,  tech_y],
-    [-tech_x,  tech_y],
-    [-tech_x, -tech_y],
-    [ tech_x, -tech_y]
+    for (g = technic_pin_grid_coords)
+        [g[0] * technic_pitch, g[1] * technic_pitch]
 ];
 
 function calc_port_yaw(target_yaw) =
@@ -152,10 +157,16 @@ echo(str("  Housing Split Plane Z       : ", chamber_top_z, " mm (Bottom lip top
 echo(str("  Top Lid Height (Printed)    : ", intake_top_z - chamber_top_z, " mm"));
 echo(str("  Outlet Port Centerline Z    : ", port_center_z, " mm"));
 echo("-------------------------------------------------------");
-echo(str("  LEGO Technic Pin Grid       : ", tech_x * 2, " mm x ", tech_y * 2, " mm (", technic_grid_x * 2, " x ", technic_grid_y * 2, " studs)"));
-echo(str("  Technic Pin Coordinates     : [+/-", tech_x, ", +/-", tech_y, "] mm (R = ", round(sqrt(tech_x*tech_x + tech_y*tech_y)*10)/10, " mm)"));
+echo(str("  LEGO Technic Pin Positions  : ", len(technic_pin_coords), " pins (Pitch = ", technic_pitch, " mm)"));
+for (i = [0 : len(technic_pin_coords) - 1]) {
+    px = technic_pin_coords[i][0];
+    py = technic_pin_coords[i][1];
+    pr = round(sqrt(px * px + py * py) * 10) / 10;
+    echo(str("    Pin ", i + 1, " : Grid ", technic_pin_grid_coords[i],
+             " -> [", px, ", ", py, "] mm (R = ", pr, " mm)"));
+}
 echo(str("  Technic Bore / Collar ID    : ", technic_bore_d, " mm / ", technic_cbore_d, " mm"));
-echo(str("  Total Lug Stack Height      : ", chamber_top_z + technic_lid_h, " mm (Base = ", chamber_top_z, " mm + Lid = ", technic_lid_h, " mm -> fits 3L 24mm Technic Pin!)"));
+echo(str("  Total Lug Stack Height      : ", chamber_top_z + technic_lid_h, " mm (Base = ", chamber_top_z, " mm + Lid = ", technic_lid_h, " mm)"));
 echo("-------------------------------------------------------");
 echo(str("  Motor Cavity Bore ID        : ", motor_bell_od + 1.6, " mm (Motor OD = ", motor_bell_od, " mm)"));
 echo(str("  Motor Top Z / Hub Cap Top Z : ", motor_top_z, " mm / ", impeller_hub_top_z, " mm"));
@@ -489,19 +500,23 @@ module filleted_volute_cavity(include_outer_lip = true) {
 
 // ==========================================
 // Module 3: LEGO Technic Vertical Pin Lugs (Base & Lid)
+// Gussets anchor cleanly on the local outer volute wall so they NEVER
+// intrude into the volute air scroll or the top intake bellmouth!
 // ==========================================
 module technic_lug_outer(z_bot, z_top) {
     for (pt = technic_pin_coords) {
         ang = atan2(pt[1], pt[0]);
-        // Smooth gusseted ear bridging from the housing wall out to the Technic pin boss
+        r_pin = sqrt(pt[0] * pt[0] + pt[1] * pt[1]);
+        // Anchor the gusset bridge inside the outer volute wall (never inside the air channel!)
+        r_local_wall = conductor_inner_r(ang) + wall_thickness * 0.6;
+        r_anchor = min(r_pin, r_local_wall);
+
         hull() {
             translate([pt[0], pt[1], z_bot])
                 cylinder(h = z_top - z_bot, d = technic_lug_od, $fn = 48);
 
-            translate([(min_volute_inner_r - 2.0) * cos(ang),
-                       (min_volute_inner_r - 2.0) * sin(ang),
-                       z_bot])
-                cylinder(h = z_top - z_bot, d = technic_lug_od + 2.5, $fn = 36);
+            translate([r_anchor * cos(ang), r_anchor * sin(ang), z_bot])
+                cylinder(h = z_top - z_bot, d = technic_lug_od + 1.2, $fn = 36);
         }
     }
 }
@@ -851,7 +866,7 @@ if (part_to_render == "impeller") {
 } else if (part_to_render == "housing") {
     blower_housing();
 } else if (part_to_render == "housing_cutaway") {
-    difference() {
+    difference(convexity = 10) {
         blower_housing();
         translate([-95, -95, -5])
             cube([190, 95, intake_top_z + 10]);
@@ -864,7 +879,7 @@ if (part_to_render == "impeller") {
         translate([0, 0, impeller_bot_z])
             cyclone_impeller();
 } else if (part_to_render == "cutaway") {
-    difference() {
+    difference(convexity = 10) {
         union() {
             blower_housing();
             color("Orange", 0.9)
