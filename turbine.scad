@@ -1,19 +1,18 @@
 // ==========================================
 // High-Efficiency 3D Mixed-Flow / Centrifugal Cyclone Blower
 // For T-Motor P1604 (PETG Print-Ready)
-// Features:
-//   1. Weighted Port Connecting Angle:
-//      port_yaw = (M * air_vel_yaw + N * target_yaw) / (M + N)  [M = 1.8, N = 1.0]
-//      Straight cylindrical export port exits at port_yaw, and curved pipe
-//      sweeps smoothly from port_yaw to final [target_yaw, target_pitch].
-//   2. Clean 2-Piece Housing Print Split:
-//      - Bottom part retains the raised outer alignment ring/lip.
-//      - Top lid has a completely flat mating surface (sits 100% flat on bed).
+// Render Modes:
+//   "cutaway"          - Full assembly cross-section
+//   "assembly"         - Full assembled blower + impeller
+//   "housing"          - Complete housing (1-piece view)
+//   "housing_cutaway"  - Housing-only cross-section
+//   "housing_print"    - 2-piece PETG print layout (Base Volute + Flat Top Lid)
+//   "impeller"         - Complete impeller (1-piece view)
+//   "impeller_cutaway" - Impeller-only cross-section
+//   "impeller_print"   - 2-piece PETG print layout (Rotor Core + Flipped Shroud Ring)
 // ==========================================
 
 // --- Render Mode ---
-// Options: "cutaway", "assembly", "housing", "housing_cutaway", "housing_print",
-//          "impeller", "impeller_cutaway", "impeller_print"
 part_to_render = "housing_print";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
@@ -54,6 +53,8 @@ conductor_base_gap = 2.2;     // Radial gap right after cutwater tongue (mm)
 conductor_expansion = 6.2;    // Dynamic radial expansion into each tangential outlet (mm)
 conductor_height   = 11.5;    // Height of outer volute collector channel (mm)
 tongue_blend_deg   = 14.0;    // Smooth rounded cutwater tongue blend angle (deg)
+volute_corner_r    = 1.2;     // Rounded fillet radius along inner bottom volute wall (mm)
+lip_chamfer_r      = 0.5;     // Rounded chamfer along inner top alignment lip edge (mm)
 
 wall_thickness = 1.8;         // Housing outer wall thickness (mm)
 base_pedestal_h = 4.0;        // Thickness of bottom motor mounting plate (mm)
@@ -77,7 +78,6 @@ large_outlet_exit_angles = [
 ];
 
 // Weighted blend between air velocity tangent (0 deg) and target horizontal angle:
-// port_yaw = (port_weight_M * 0 + port_weight_N * target_yaw) / (port_weight_M + port_weight_N)
 port_weight_M = 1.0;
 port_weight_N = 2.2;
 
@@ -111,7 +111,6 @@ chamber_bot_z = impeller_bot_z - backplate_z_gap;          // 5.7 mm
 chamber_top_z = chamber_bot_z + conductor_height;          // 17.2 mm
 intake_top_z  = impeller_top_z + intake_bell_h;            // 29.2 mm
 
-// Helper: weighted cylindrical port connecting angle
 function calc_port_yaw(target_yaw) =
     (port_weight_M * 0.0 + port_weight_N * target_yaw) / (port_weight_M + port_weight_N);
 
@@ -287,7 +286,7 @@ module cyclone_impeller() {
 }
 
 // ==========================================
-// Module 2: Smooth Dynamic Volute Conductor
+// Module 2: Smooth Dynamic Volute Conductor + Proper Outward-Normal Fillet
 // ==========================================
 function sector_scale(idx) =
     (idx == 0) ? 0.72 :
@@ -343,10 +342,95 @@ module dynamic_conductor_ring(wall_add = 0, z_bot = chamber_bot_z, z_h = conduct
             polygon(points = pts);
 }
 
+// Watertight outward-normal polyhedron for the volute inner cavity:
+// - Bottom inner floor corner has a smooth quarter-circle fillet (volute_corner_r)
+// - Top alignment lip has a smooth rounded lead-in chamfer (lip_chamfer_r)
+module filleted_volute_cavity(include_outer_lip = true) {
+    seg = 180;
+    rf = volute_corner_r;
+    rc = lip_chamfer_r;
+    lip_clearance = include_outer_lip ? 0.15 : 0.0;
+    top_z = include_outer_lip ? (chamber_top_z + housing_split_lip + 0.2) : (chamber_top_z + 0.2);
+
+    f_steps = 5;
+    c_steps = 4;
+
+    // Monotonically increasing Z profile from chamber_bot_z to top_z
+    prof_floor_fillet = [
+        for (j = [0 : f_steps])
+            let(a = 90 * (j / f_steps)) // j=0: [-rf, bot_z] -> j=f_steps: [0, bot_z + rf]
+            [-rf * (1 - sin(a)), chamber_bot_z + rf * (1 - cos(a))]
+    ];
+
+    prof_top_chamfer = include_outer_lip
+        ? concat(
+            [[0, chamber_top_z]],
+            [for (j = [0 : c_steps])
+                let(a = 90 * (j / c_steps))
+                [lip_clearance + rc * (1 - cos(a)), chamber_top_z + housing_split_lip - rc * (1 - sin(a))]
+            ],
+            [[lip_clearance + rc, top_z]]
+          )
+        : [[0, top_z]];
+
+    prof = concat(prof_floor_fillet, prof_top_chamfer);
+    num_prof = len(prof);
+
+    pts = concat(
+        [for (p = [0 : num_prof - 1])
+            for (i = [0 : seg - 1])
+                let(
+                    ang = i * (360 / seg),
+                    r = conductor_inner_r(ang) + prof[p][0],
+                    z = prof[p][1]
+                )
+                [r * cos(ang), r * sin(ang), z]
+        ],
+        [[0, 0, chamber_bot_z], [0, 0, top_z]]
+    );
+
+    c_bot_idx = num_prof * seg;
+    c_top_idx = num_prof * seg + 1;
+
+    // Outward-pointing normals (counter-clockwise when viewed from outside the solid)
+    side_faces = [
+        for (p = [0 : num_prof - 2])
+            for (i = [0 : seg - 1])
+                let(
+                    inext = (i + 1) % seg,
+                    i00 = p * seg + i,
+                    i01 = p * seg + inext,
+                    i10 = (p + 1) * seg + i,
+                    i11 = (p + 1) * seg + inext
+                )
+                [i00, i10, i11, i01]
+    ];
+
+    bot_cap = [
+        for (i = [0 : seg - 1])
+            let(inext = (i + 1) % seg)
+            [c_bot_idx, i, inext]
+    ];
+
+    top_cap = [
+        for (i = [0 : seg - 1])
+            let(
+                inext = (i + 1) % seg,
+                base = (num_prof - 1) * seg
+            )
+            [c_top_idx, base + inext, base + i]
+    ];
+
+    polyhedron(
+        points = pts,
+        faces = concat(side_faces, bot_cap, top_cap),
+        convexity = 10
+    );
+}
+
 // ==========================================
-// Module 3: Weighted Cylindrical Export Port + Curved Pipe
+// Module 3: Dead-Flat Top Lid + Weighted Cylindrical Export Port
 // ==========================================
-// Clean Top Shroud Lid whose bottom face is a completely flat plane at z = chamber_top_z
 module housing_top_lid_solid(outer_inset = 0) {
     steps = 24;
     gap = shroud_running_gap + shroud_thickness + wall_thickness;
@@ -359,19 +443,19 @@ module housing_top_lid_solid(outer_inset = 0) {
             let(
                 u = i / steps,
                 r = shroud_r_profile(u) + gap,
-                z = impeller_bot_z + shroud_z_profile(u) + shroud_running_gap + wall_thickness * 0.6
+                z_raw = impeller_bot_z + shroud_z_profile(u) + shroud_running_gap + wall_thickness * 0.6,
+                z = max(chamber_top_z + wall_thickness, z_raw)
             )
             [r, z]
         ],
         [[max_outer_r, chamber_top_z + wall_thickness]],
-        // Flat horizontal bottom mating surface at z = chamber_top_z!
         [[max_outer_r, chamber_top_z]],
-        [[r_shroud_out + shroud_running_gap + shroud_thickness, chamber_top_z]],
         [for (i = [steps : -1 : 0])
             let(
                 u = i / steps,
                 r = shroud_r_profile(u) + shroud_running_gap + shroud_thickness,
-                z = impeller_bot_z + shroud_z_profile(u) + shroud_running_gap
+                z_raw = impeller_bot_z + shroud_z_profile(u) + shroud_running_gap,
+                z = max(chamber_top_z, z_raw)
             )
             [r, z]
         ],
@@ -487,7 +571,6 @@ module fast_swept_pipe(diam, yaw_end, pitch_end, arc_len, straight_len, steps = 
 }
 
 // 1) Cylindrical Export Port angled at weighted port_yaw = (M*0 + N*target_yaw)/(M+N)
-// Embeds cleanly inside the volute wall (no hanging outer sphere bulge)
 module housing_export_port(start_angle_deg, exit_angles, bore_d, is_outer) {
     target_yaw = exit_angles[0];
     port_yaw   = calc_port_yaw(target_yaw);
@@ -495,20 +578,16 @@ module housing_export_port(start_angle_deg, exit_angles, bore_d, is_outer) {
     d = is_outer ? bore_d + 2 * wall_thickness : bore_d;
     port_z = (chamber_bot_z + chamber_top_z) / 2;
     r_peak = conductor_inner_r(start_angle_deg - 1.5);
-
-    // Anchor pivot inside the volute channel wall so the angled cylinder emerges cleanly
     y_pivot = -(r_peak - bore_d * 0.28);
 
     rotate([0, 0, start_angle_deg + 90]) {
         translate([0, y_pivot, port_z]) {
             rotate([0, 0, -port_yaw]) {
                 if (is_outer) {
-                    // Clean straight cylinder emerging from inside the volute wall
                     translate([-bore_d * 0.5, 0, 0])
                         rotate([0, 90, 0])
                             cylinder(h = export_port_stub + bore_d * 0.5, d = d, $fn = 48);
                 } else {
-                    // Smooth flared cutout inside volute scroll -> straight cylinder bore
                     hull() {
                         translate([-bore_d * 0.55, 0, 0])
                             rotate([0, 90, 0])
@@ -526,8 +605,7 @@ module housing_export_port(start_angle_deg, exit_angles, bore_d, is_outer) {
     }
 }
 
-// 2) Smooth Curved Cylindrical Pipe connected to the end of the Cylindrical Export Port
-// Sweeps the remaining horizontal angle (target_yaw - port_yaw) and target_pitch
+// 2) Smooth Curved Cylindrical Pipe connected to the Cylindrical Export Port
 module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer) {
     target_yaw   = exit_angles[0];
     target_pitch = exit_angles[1];
@@ -564,18 +642,17 @@ module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer) {
 // ==========================================
 // Module 4: Housing Base, Top Lid & Assembly
 // ==========================================
-// Bottom Volute Base (with raised outer ring lip above chamber_top_z)
 module blower_housing_base(include_outer_lip = true) {
     half_sq = motor_mount_sq / 2;
     max_volute_r = r_imp_max + conductor_base_gap + conductor_expansion * 1.15;
     top_z = include_outer_lip ? (chamber_top_z + housing_split_lip) : chamber_top_z;
 
-    difference() {
+    difference(convexity = 10) {
         union() {
             // 1. Motor pedestal column
             cylinder(h = chamber_bot_z + wall_thickness, d = motor_bell_od + 2 * wall_thickness + 3.0);
 
-            // 2. Dynamic expanding volute collector outer shell (rises to form outer lip)
+            // 2. Dynamic expanding volute collector outer shell
             dynamic_conductor_ring(
                 wall_add = wall_thickness,
                 z_bot = chamber_bot_z - wall_thickness,
@@ -594,17 +671,8 @@ module blower_housing_base(include_outer_lip = true) {
         }
 
         // --- Internal Cavities ---
-        // 1. Volute inner air channel (carves out the inside of the raised outer lip cleanly!)
-        dynamic_conductor_ring(
-            wall_add = include_outer_lip ? 0.15 : 0.0, // +0.15mm PETG slip fit inside outer lip
-            z_bot = chamber_top_z - 0.1,
-            z_h = housing_split_lip + 1.0
-        );
-        dynamic_conductor_ring(
-            wall_add = 0,
-            z_bot = chamber_bot_z,
-            z_h = conductor_height
-        );
+        // 1. Rounded-fillet volute inner air channel + chamfered top alignment lip
+        filleted_volute_cavity(include_outer_lip = include_outer_lip);
 
         // 2. Motor bell clearance bore
         translate([0, 0, base_pedestal_h])
@@ -651,10 +719,10 @@ module blower_housing() {
 }
 
 module housing_print_parts() {
-    // 1. Bottom Volute Base upright with raised outer alignment ring
+    // 1. Bottom Volute Base upright with raised outer alignment ring & inner fillets
     blower_housing_base(include_outer_lip = true);
 
-    // 2. Top Shroud Lid flipped upside-down so its flat mating plane sits 100% flush on the bed
+    // 2. Top Shroud Lid flipped upside-down with a 100% dead-flat mating face on the bed
     translate([r_imp_max * 2 + 38, 0, chamber_top_z])
         rotate([180, 0, 0])
             housing_top_lid_solid(outer_inset = 0.0);
