@@ -13,7 +13,7 @@
 // --- Render Mode ---
 // Options: "cutaway", "assembly", "housing", "housing_cutaway", "housing_print",
 //          "impeller", "impeller_cutaway", "impeller_print"
-part_to_render = "housing_print";
+part_to_render = "cutaway";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
 motor_bell_od = 20.8;         // P1604 outer bell diameter
@@ -41,19 +41,19 @@ exducer_sweep_deg    = 38.0;  // Backward sweep at outer discharge rim (CCW rota
 blade_camber_deg     = 10.0;  // Smooth mid-span curvature
 inducer_hub_r_add    = 1.2;   // Top hub cap radius margin outside motor cup wall (mm)
 
-shroud_eye_id = 37.0;         // Intake eye inner diameter at top of impeller (mm)
+shroud_eye_id = 46.0;         // Intake eye inner diameter at top of impeller (mm)
 shroud_outer_ratio = 0.90;    // Upper shroud covers 90% of impeller OD
 shroud_exit_z_ratio = 0.48;   // Height ratio where upper impeller shroud ends
 shroud_thickness = 1.2;       // Upper impeller shroud wall thickness (mm)
 
 // --- Contour-Hugging Clearance & Smooth Volute Conductor ---
-shroud_running_gap = 1.0;     // Tight running clearance between spinning shroud & housing (mm)
+shroud_running_gap = 0.8;     // Tight running clearance between spinning shroud & housing (mm)
 backplate_z_gap    = 1.0;     // Axial clearance under impeller backplate (mm)
 conductor_base_gap = 2.2;     // Radial gap right after cutwater tongue (mm)
 conductor_expansion = 6.2;    // Dynamic radial expansion into each tangential outlet (mm)
 conductor_height   = 11.5;    // Height of outer volute collector channel (mm)
 tongue_blend_deg   = 14.0;    // Smooth rounded cutwater tongue blend angle (deg)
-volute_corner_r    = 1.2;     // Rounded fillet radius along inner bottom volute wall (mm)
+volute_corner_r    = 2.2;     // Rounded fillet radius along inner bottom volute wall (mm)
 
 wall_thickness = 2.2;         // Housing outer wall thickness (mm)
 base_pedestal_h = 4.0;        // Thickness of bottom motor mounting plate (mm)
