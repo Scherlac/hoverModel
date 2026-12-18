@@ -2,18 +2,18 @@
 // High-Efficiency 3D Mixed-Flow / Centrifugal Cyclone Blower
 // For T-Motor P1604 (PETG Print-Ready)
 // Features:
-//   1. Unbroken 360-deg Raised Alignment Lip on Bottom Base + Matching
-//      Stepped Perimeter Groove on Top Lid (prints dead-flat on bed, snaps
-//      cleanly inside the bottom lip with 0.20mm PETG radial clearance).
-//   2. Flexible Per-Pin LEGO Technic Grid Coordinates (`technic_pin_grid_coords`)
-//      bridging cleanly from the outer wall so the lip/groove seam is 100% intact.
-//   3. Weighted cylindrical export ports + curved pipes [yaw, pitch].
+//   1. Top Lid has a 100% flat bottom at z = chamber_top_z (17.2 mm) and drops
+//      cleanly INSIDE the bottom base's raised alignment rim.
+//   2. Bottom Base's raised alignment rim is clean & vertical (no complex chamfer)
+//      and has 4 precision cutouts so the Top Lid's LEGO Technic arms pass
+//      outward and sit flush on the Bottom Base's Technic arms!
+//   3. Flexible Per-Pin LEGO Technic Grid Coordinates (`technic_pin_grid_coords`).
 // ==========================================
 
 // --- Render Mode ---
 // Options: "cutaway", "assembly", "housing", "housing_cutaway", "housing_print",
 //          "impeller", "impeller_cutaway", "impeller_print"
-part_to_render = "assembly";
+part_to_render = "housing_print";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
 motor_bell_od = 20.8;         // P1604 outer bell diameter
@@ -41,7 +41,7 @@ exducer_sweep_deg    = 38.0;  // Backward sweep at outer discharge rim (CCW rota
 blade_camber_deg     = 10.0;  // Smooth mid-span curvature
 inducer_hub_r_add    = 1.2;   // Top hub cap radius margin outside motor cup wall (mm)
 
-shroud_eye_id = 42.0;         // Intake eye inner diameter at top of impeller (mm)
+shroud_eye_id = 37.0;         // Intake eye inner diameter at top of impeller (mm)
 shroud_outer_ratio = 0.90;    // Upper shroud covers 90% of impeller OD
 shroud_exit_z_ratio = 0.48;   // Height ratio where upper impeller shroud ends
 shroud_thickness = 1.2;       // Upper impeller shroud wall thickness (mm)
@@ -54,13 +54,13 @@ conductor_expansion = 6.2;    // Dynamic radial expansion into each tangential o
 conductor_height   = 11.5;    // Height of outer volute collector channel (mm)
 tongue_blend_deg   = 14.0;    // Smooth rounded cutwater tongue blend angle (deg)
 volute_corner_r    = 1.2;     // Rounded fillet radius along inner bottom volute wall (mm)
-lip_chamfer_r      = 0.5;     // Rounded chamfer along inner top alignment lip edge (mm)
 
-wall_thickness = 2.2;         // Housing outer wall thickness (gives thick dual-wall lip + lid step)
+wall_thickness = 2.2;         // Housing outer wall thickness (mm)
 base_pedestal_h = 4.0;        // Thickness of bottom motor mounting plate (mm)
 intake_bell_h = 5.0;          // Smooth bellmouth entry height above impeller eye (mm)
-housing_split_lip = 1.4;      // Raised outer alignment lip height on bottom housing part (mm)
-lip_radial_clearance = 0.20;  // PETG slip-fit clearance between lid step and bottom alignment lip (mm)
+housing_split_lip = 1.4;      // Raised outer alignment rim height on bottom housing part (mm)
+lip_radial_clearance = 0.20;  // PETG slip-fit clearance between top lid disc and bottom rim (mm)
+arm_cutout_clearance = 0.25;  // Side clearance in bottom rim cutouts for top Technic arms (mm)
 wire_slot_w = 5.5;
 wire_slot_h = 2.5;
 
@@ -133,6 +133,12 @@ min_volute_inner_r = r_imp_max + conductor_base_gap;
 max_volute_inner_r = r_imp_max + conductor_base_gap + conductor_expansion * 1.15;
 max_housing_outer_r = max_volute_inner_r + wall_thickness;
 
+// Alignment lip radial split:
+// Bottom base raised rim occupies [conductor_inner_r + lip_step_r .. conductor_inner_r + wall_thickness]
+// Top lid outer disc occupies [.. conductor_inner_r + lip_step_r - lip_radial_clearance]
+lip_step_r = wall_thickness * 0.45; // 0.99 mm inner step -> 1.21 mm thick raised outer rim on base
+lid_outer_wall_add = lip_step_r - lip_radial_clearance; // 0.79 mm -> drops straight inside bottom rim!
+
 // Convert Technic grid units to mm coordinates
 technic_pin_coords = [
     for (g = technic_pin_grid_coords)
@@ -153,8 +159,8 @@ echo(str("  Overall Housing Height      : ", intake_top_z, " mm (z = 0 to ", int
 echo(str("  Max Housing Body Diameter   : ", max_housing_outer_r * 2, " mm (R_max = ", max_housing_outer_r, " mm)"));
 echo(str("  Volute Inner Radius Range   : ", min_volute_inner_r, " mm to ", max_volute_inner_r, " mm"));
 echo(str("  Volute Chamber Z Span       : ", chamber_bot_z, " mm to ", chamber_top_z, " mm (H = ", conductor_height, " mm)"));
-echo(str("  Housing Split Plane Z       : ", chamber_top_z, " mm (Alignment lip top = ", chamber_top_z + housing_split_lip, " mm)"));
-echo(str("  Lip / Lid Groove Clearance  : ", lip_radial_clearance, " mm radial, ", housing_split_lip, " mm step height"));
+echo(str("  Housing Split Plane Z       : ", chamber_top_z, " mm (Alignment rim top = ", chamber_top_z + housing_split_lip, " mm)"));
+echo(str("  Alignment Rim Thickness     : ", wall_thickness - lip_step_r, " mm (Radial clearance = ", lip_radial_clearance, " mm)"));
 echo(str("  Top Lid Height (Printed)    : ", intake_top_z - chamber_top_z, " mm"));
 echo(str("  Outlet Port Centerline Z    : ", port_center_z, " mm"));
 echo("-------------------------------------------------------");
@@ -362,7 +368,7 @@ module cyclone_impeller() {
 }
 
 // ==========================================
-// Module 2: Smooth Dynamic Volute Conductor + Outward-Normal Fillet
+// Module 2: Smooth Dynamic Volute Conductor + Clean Vertical Step Lip
 // ==========================================
 function sector_scale(idx) =
     (idx == 0) ? 0.72 :
@@ -418,16 +424,14 @@ module dynamic_conductor_ring(wall_add = 0, z_bot = chamber_bot_z, z_h = conduct
             polygon(points = pts);
 }
 
+// Bottom volute inner cavity with smooth floor fillet and crisp, clean vertical
+// alignment step at the top (no complex chamfer sliver).
 module filleted_volute_cavity(include_outer_lip = true) {
     seg = 180;
     rf = volute_corner_r;
-    rc = lip_chamfer_r;
-    // Bottom base raised alignment lip sits at radial offset +0.90 mm (leaves a crisp 1.30 mm outer lip wall)
-    lip_step_r = wall_thickness * 0.42;
     top_z = include_outer_lip ? (chamber_top_z + housing_split_lip + 0.2) : (chamber_top_z + 0.2);
 
     f_steps = 5;
-    c_steps = 4;
 
     prof_floor_fillet = [
         for (j = [0 : f_steps])
@@ -435,18 +439,15 @@ module filleted_volute_cavity(include_outer_lip = true) {
             [-rf * (1 - sin(a)), chamber_bot_z + rf * (1 - cos(a))]
     ];
 
-    prof_top_chamfer = include_outer_lip
-        ? concat(
-            [[0, chamber_top_z]],
-            [for (j = [0 : c_steps])
-                let(a = 90 * (j / c_steps))
-                [lip_step_r + rc * (1 - cos(a)), chamber_top_z + housing_split_lip - rc * (1 - sin(a))]
-            ],
-            [[lip_step_r + rc, top_z]]
-          )
+    prof_top_step = include_outer_lip
+        ? [
+            [0, chamber_top_z],
+            [lip_step_r, chamber_top_z],
+            [lip_step_r, top_z]
+          ]
         : [[0, top_z]];
 
-    prof = concat(prof_floor_fillet, prof_top_chamfer);
+    prof = concat(prof_floor_fillet, prof_top_step);
     num_prof = len(prof);
 
     pts = concat(
@@ -501,29 +502,21 @@ module filleted_volute_cavity(include_outer_lip = true) {
 }
 
 // ==========================================
-// Module 3: LEGO Technic Vertical Pin Lugs (Base & Lid)
-// Gussets bridge cleanly to the outer volute wall and respect the edge
-// alignment lip & lid rabbet groove so the 360-deg seal is 100% unbroken!
+// Module 3: LEGO Technic Vertical Pin Lugs & Rim Cutouts
 // ==========================================
-module technic_lug_outer(z_bot, z_top, is_lid = false) {
-    lip_step_r = wall_thickness * 0.42;
+module technic_lug_outer(z_bot, z_top, rad_grow = 0, inner_anchor_add = -1.2) {
     for (pt = technic_pin_coords) {
         ang = atan2(pt[1], pt[0]);
         r_pin = sqrt(pt[0] * pt[0] + pt[1] * pt[1]);
-
-        // On the lid, anchor the gusset inside the lid's stepped rabbet shoulder so it
-        // seamlessly bridges across the bottom lip's outer wall without interfering!
-        r_local_wall = is_lid
-            ? (conductor_inner_r(ang) + lip_step_r - lip_radial_clearance - 1.2)
-            : (conductor_inner_r(ang) + wall_thickness - 1.2);
+        r_local_wall = conductor_inner_r(ang) + inner_anchor_add;
         r_anchor = min(r_pin, r_local_wall);
 
         hull() {
             translate([pt[0], pt[1], z_bot])
-                cylinder(h = z_top - z_bot, d = technic_lug_od, $fn = 48);
+                cylinder(h = z_top - z_bot, d = technic_lug_od + 2 * rad_grow, $fn = 48);
 
             translate([r_anchor * cos(ang), r_anchor * sin(ang), z_bot])
-                cylinder(h = z_top - z_bot, d = technic_lug_od + 1.0, $fn = 36);
+                cylinder(h = z_top - z_bot, d = technic_lug_od + 1.0 + 2 * rad_grow, $fn = 36);
         }
     }
 }
@@ -545,17 +538,13 @@ module technic_lug_bores(z_bot, z_top) {
 }
 
 // ==========================================
-// Module 4: Stepped-Groove Top Lid + Weighted Cylindrical Export Port
+// Module 4: 100% Flat-Bottom Top Lid (Fits Inside Base Alignment Rim)
 // ==========================================
-module housing_top_lid_solid(include_step_groove = true) {
+module housing_top_lid_flat() {
     steps = 24;
     gap = shroud_running_gap + shroud_thickness + wall_thickness;
     max_outer_r = r_imp_max + conductor_base_gap + conductor_expansion * 1.15 + wall_thickness + 15.0;
     r_eye = r_shroud_in + shroud_running_gap + wall_thickness;
-
-    // Matching radial offset for the stepped rabbet groove that drops inside the bottom base's raised lip
-    lip_step_r = wall_thickness * 0.42;
-    lid_shoulder_wall = include_step_groove ? (lip_step_r - lip_radial_clearance) : wall_thickness;
 
     pts = concat(
         [[r_eye, intake_top_z]],
@@ -584,114 +573,29 @@ module housing_top_lid_solid(include_step_groove = true) {
 
     difference(convexity = 10) {
         union() {
-            // Main contoured upper shroud & bellmouth lid
+            // 1. Main contoured upper shroud & bellmouth lid:
+            //    Outer radius is `conductor_inner_r + lid_outer_wall_add` so it drops
+            //    straight INSIDE the bottom base's raised alignment rim with a 100% flat base!
             intersection() {
                 rotate_extrude(convexity = 4)
                     polygon(points = pts);
                 dynamic_conductor_ring(
-                    wall_add = wall_thickness,
+                    wall_add = lid_outer_wall_add,
                     z_bot = chamber_top_z - 0.5,
                     z_h = intake_top_z - chamber_top_z + 5.0
                 );
             }
 
-            // 4x LEGO Technic Pin Alignment & Snap Lugs (flat bottom at chamber_top_z)
-            technic_lug_outer(z_bot = chamber_top_z, z_top = chamber_top_z + technic_lid_h, is_lid = true);
+            // 2. 4x LEGO Technic Pin Alignment & Snap Lugs (100% flat bottom at chamber_top_z)
+            technic_lug_outer(
+                z_bot = chamber_top_z,
+                z_top = chamber_top_z + technic_lid_h,
+                rad_grow = 0,
+                inner_anchor_add = 0.0
+            );
         }
 
-        // 1. Carve out the stepped perimeter rabbet groove so the top lid drops cleanly
-        //    inside the bottom base's 360-deg raised alignment lip (and clears the Technic lugs!)
-        if (include_step_groove) {
-            difference() {
-                cylinder(
-                    h = housing_split_lip + 0.18,
-                    r = max_outer_r + 30.0
-                );
-                dynamic_conductor_ring(
-                    wall_add = lid_shoulder_wall,
-                    z_bot = chamber_top_z - 0.5,
-                    z_h = housing_split_lip + 1.0
-                );
-            }
-            // Translate the groove ring to z = chamber_top_z
-        }
-
-        // 2. Carve out the 4x Technic pin holes + top/bottom snap recesses
-        technic_lug_bores(z_bot = chamber_top_z, z_top = chamber_top_z + technic_lid_h);
-    }
-}
-
-module housing_top_lid_stepped(include_step_groove = true) {
-    steps = 24;
-    gap = shroud_running_gap + shroud_thickness + wall_thickness;
-    max_outer_r = r_imp_max + conductor_base_gap + conductor_expansion * 1.15 + wall_thickness + 15.0;
-    r_eye = r_shroud_in + shroud_running_gap + wall_thickness;
-
-    lip_step_r = wall_thickness * 0.42;
-    lid_shoulder_wall = include_step_groove ? (lip_step_r - lip_radial_clearance) : wall_thickness;
-
-    pts = concat(
-        [[r_eye, intake_top_z]],
-        [for (i = [0 : steps])
-            let(
-                u = i / steps,
-                r = shroud_r_profile(u) + gap,
-                z_raw = impeller_bot_z + shroud_z_profile(u) + shroud_running_gap + wall_thickness * 0.6,
-                z = max(chamber_top_z + wall_thickness, z_raw)
-            )
-            [r, z]
-        ],
-        [[max_outer_r, chamber_top_z + wall_thickness]],
-        [[max_outer_r, chamber_top_z]],
-        [for (i = [steps : -1 : 0])
-            let(
-                u = i / steps,
-                r = shroud_r_profile(u) + shroud_running_gap + shroud_thickness,
-                z_raw = impeller_bot_z + shroud_z_profile(u) + shroud_running_gap,
-                z = max(chamber_top_z, z_raw)
-            )
-            [r, z]
-        ],
-        [[r_shroud_in + shroud_running_gap, intake_top_z]]
-    );
-
-    difference(convexity = 10) {
-        union() {
-            // 1. Main contoured upper shroud & bellmouth lid
-            intersection() {
-                rotate_extrude(convexity = 4)
-                    polygon(points = pts);
-                dynamic_conductor_ring(
-                    wall_add = wall_thickness,
-                    z_bot = chamber_top_z - 0.5,
-                    z_h = intake_top_z - chamber_top_z + 5.0
-                );
-            }
-
-            // 2. 4x LEGO Technic Pin Alignment & Snap Lugs (flat bottom at chamber_top_z)
-            technic_lug_outer(z_bot = chamber_top_z, z_top = chamber_top_z + technic_lid_h, is_lid = true);
-        }
-
-        // 3. Stepped perimeter groove at z = chamber_top_z .. chamber_top_z + housing_split_lip + 0.18
-        //    Carves the outer rabbet step around the lid AND notches the Technic lug gussets so
-        //    the bottom base's unbroken 360-deg raised alignment lip fits right inside!
-        if (include_step_groove) {
-            translate([0, 0, chamber_top_z - 0.05]) {
-                difference() {
-                    cylinder(
-                        h = housing_split_lip + 0.23,
-                        r = max_outer_r + 30.0
-                    );
-                    dynamic_conductor_ring(
-                        wall_add = lid_shoulder_wall,
-                        z_bot = -0.5,
-                        z_h = housing_split_lip + 1.2
-                    );
-                }
-            }
-        }
-
-        // 4. Carve out the 4x Technic pin holes + top/bottom snap recesses
+        // Carve out the 4x Technic pin holes + top/bottom snap recesses
         technic_lug_bores(z_bot = chamber_top_z, z_top = chamber_top_z + technic_lid_h);
     }
 }
@@ -876,7 +780,12 @@ module blower_housing_base(include_outer_lip = true) {
             );
 
             // 2. 4x LEGO Technic Pin Lugs (flat on z = 0 up to split plane chamber_top_z)
-            technic_lug_outer(z_bot = 0, z_top = chamber_top_z, is_lid = false);
+            technic_lug_outer(
+                z_bot = 0,
+                z_top = chamber_top_z,
+                rad_grow = 0,
+                inner_anchor_add = wall_thickness - 1.2
+            );
 
             // 3. Cylindrical export ports + connected curved pipes (outer)
             for (idx = [0 : len(small_outlet_angles) - 1]) {
@@ -889,18 +798,29 @@ module blower_housing_base(include_outer_lip = true) {
             }
         }
 
-        // --- Internal Cavities ---
-        // 1. Rounded-fillet volute inner air channel + chamfered top alignment lip
+        // --- Internal Cavities & Rim Cutouts ---
+        // 1. Rounded-fillet volute inner air channel + clean vertical alignment step
         filleted_volute_cavity(include_outer_lip = include_outer_lip);
 
-        // 2. 4x LEGO Technic vertical pin bores + top/bottom collar recesses
+        // 2. Precision cutouts in the raised alignment rim (z = chamber_top_z .. top_z)
+        //    so the Top Lid's 4 LEGO Technic arms pass outward and rest flush at z = chamber_top_z!
+        if (include_outer_lip) {
+            technic_lug_outer(
+                z_bot = chamber_top_z - 0.05,
+                z_top = top_z + 0.3,
+                rad_grow = arm_cutout_clearance,
+                inner_anchor_add = lid_outer_wall_add
+            );
+        }
+
+        // 3. 4x LEGO Technic vertical pin bores + top/bottom collar recesses
         technic_lug_bores(z_bot = 0, z_top = chamber_top_z);
 
-        // 3. Motor bell clearance bore
+        // 4. Motor bell clearance bore
         translate([0, 0, base_pedestal_h])
             cylinder(h = impeller_bot_z - base_pedestal_h - 0.6, d = motor_bell_od + 1.6);
 
-        // 4. Center C-clip relief & 4x M2 mount holes + cooling vents
+        // 5. Center C-clip relief & 4x M2 mount holes + cooling vents
         translate([0, 0, -0.5])
             cylinder(h = base_pedestal_h + 1.0, d = motor_center_hole_d);
 
@@ -917,11 +837,11 @@ module blower_housing_base(include_outer_lip = true) {
                 cylinder(h = base_pedestal_h + 1.0, d = 2.6);
         }
 
-        // 5. Wire routing slot
+        // 6. Wire routing slot
         translate([-wire_slot_w / 2, -(max_volute_r + 4), -0.5])
             cube([wire_slot_w, max_volute_r + 4, wire_slot_h + 0.5]);
 
-        // 6. Outlet bores
+        // 7. Outlet bores
         for (idx = [0 : len(small_outlet_angles) - 1]) {
             housing_export_port(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = false);
             curved_outlet_pipe(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = false);
@@ -936,20 +856,20 @@ module blower_housing_base(include_outer_lip = true) {
 module blower_housing() {
     union() {
         blower_housing_base(include_outer_lip = true);
-        housing_top_lid_stepped(include_step_groove = true);
+        housing_top_lid_flat();
     }
 }
 
 module housing_print_parts() {
     // 1. Bottom Volute Base upright with a 100% flat bottom on z = 0
-    //    and unbroken 360-deg raised alignment lip at top
+    //    and clean vertical alignment rim with 4 cutouts for the top arms
     blower_housing_base(include_outer_lip = true);
 
     // 2. Top Shroud Lid flipped upside-down with a 100% dead-flat mating face on z = 0
-    //    and matching stepped rabbet groove around the perimeter & LEGO Technic lugs!
+    //    (its outer disc drops right inside the bottom base's alignment rim!)
     translate([r_imp_max * 2 + 46, 0, chamber_top_z])
         rotate([180, 0, 0])
-            housing_top_lid_stepped(include_step_groove = true);
+            housing_top_lid_flat();
 }
 
 // ==========================================
