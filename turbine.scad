@@ -2,9 +2,11 @@
 // High-Efficiency 3D Mixed-Flow / Centrifugal Cyclone Blower
 // For T-Motor P1604 (PETG Print-Ready)
 // Upgrade:
-//   - Smooth lofted transitions from the rectangular volute channel into each
-//     circular tangential outlet (eliminates hard 90-degree wall-to-pipe step)
-//   - Rounded cutwater tongues & filleted volute corners for smooth airflow
+//   1. Clean forward-only multi-segment lofted diffuser from volute mouth to nozzle
+//      (zero rear bulge, zero side-wall notch/breakthrough)
+//   2. Per-outlet 2-axis exit angles: [horizontal_yaw_deg, vertical_pitch_deg]
+//      - horizontal_yaw_deg: 0 = pure tangential, + = radial outward turn
+//      - vertical_pitch_deg: 0 = level, - = angled downward into skirt plenum
 // ==========================================
 
 // --- Render Mode ---
@@ -32,13 +34,11 @@ num_blades = 10;              // Number of 3D blades
 blade_t_root = 1.25;          // Blade thickness at hub (mm)
 blade_t_tip  = 0.95;          // Blade thickness at shroud/tip (mm)
 
-// Horizontal & Vertical Blade Bending (Inducer -> Exducer S-Curve):
 inducer_lean_deg     = 26.0;  // Forward pitch lean at top intake eye (scoops axial air)
 exducer_sweep_deg    = 38.0;  // Backward sweep at outer discharge rim (CCW rotation)
 blade_camber_deg     = 10.0;  // Smooth mid-span curvature
 inducer_hub_r_add    = 1.2;   // Top hub cap radius margin outside motor cup wall (mm)
 
-// Shroud & Intake Eye Geometry:
 shroud_eye_id = 37.0;         // Intake eye inner diameter at top of impeller (mm)
 shroud_outer_ratio = 0.90;    // Upper shroud covers 90% of impeller OD
 shroud_exit_z_ratio = 0.48;   // Height ratio where upper impeller shroud ends
@@ -51,7 +51,6 @@ conductor_base_gap = 2.2;     // Radial gap right after cutwater tongue (mm)
 conductor_expansion = 6.2;    // Dynamic radial expansion into each tangential outlet (mm)
 conductor_height   = 11.5;    // Height of outer volute collector channel (mm)
 tongue_blend_deg   = 14.0;    // Smooth rounded cutwater tongue blend angle (deg)
-transition_len     = 9.0;     // Length of smooth lofted volute-to-pipe funnel (mm)
 
 wall_thickness = 1.8;         // Housing outer wall thickness (mm)
 base_pedestal_h = 4.0;        // Thickness of bottom motor mounting plate (mm)
@@ -59,12 +58,27 @@ intake_bell_h = 5.0;          // Smooth bellmouth entry height above impeller ey
 wire_slot_w = 5.5;
 wire_slot_h = 2.5;
 
-// --- Four Tangential Air Outlets (Exact Azimuth of Tangent Contact on Volute) ---
+// --- Four Tangential Air Outlets & 2-Axis Exit Angles ---
+// Start azimuths on volute (12:00 = +Y = 90 deg, CCW swirl)
 small_outlet_angles = [150, 30];   // 10:00 and 2:00
 large_outlet_angles = [240, 300];  // 19:00 (7:00) and 17:00 (5:00)
+
+// Configurable final outlet exit angles: [horizontal_yaw_deg, vertical_pitch_deg]
+//   horizontal_yaw_deg: 0 = pure tangential, + = bends radially outward, - = bends inward
+//   vertical_pitch_deg: 0 = horizontal, - = tilts downward (e.g. into skirt), + = tilts upward
+small_outlet_exit_angles = [
+    [60, 0],    // 10:00 small outlet: [horizontal, vertical]
+    [110, 0]     //  2:00 small outlet: [horizontal, vertical]
+];
+large_outlet_exit_angles = [
+    [20, -25],  //  7:00 large outlet: [horizontal, vertical] (angled slightly outward & down)
+    [110, -25]   //  5:00 large outlet: [horizontal, vertical] (angled slightly outward & down)
+];
+
 small_outlet_id = 6.5;
 large_outlet_id = 9.5;
-outlet_length = 14.0;
+transition_len  = 10.0;       // Length of smooth curved transition section (mm)
+nozzle_straight_len = 8.0;    // Length of straight cylindrical tip after transition (mm)
 
 $fn = 96;
 
@@ -262,7 +276,7 @@ module cyclone_impeller() {
 }
 
 // ==========================================
-// Module 2: Smooth Dynamic Volute Conductor (Rounded Cutwaters)
+// Module 2: Smooth Dynamic Volute Conductor
 // ==========================================
 function sector_scale(idx) =
     (idx == 0) ? 0.72 : // 300 -> 30 (feeds small 2:00 port)
@@ -270,8 +284,6 @@ function sector_scale(idx) =
     (idx == 2) ? 1.15 : // 150 -> 240 (feeds large 7:00 port)
                  1.15;  // 240 -> 300 (feeds large 5:00 port)
 
-// Smooth cosine-rounded cutwater tongue over tongue_blend_deg
-// Eliminates the sharp 90-degree vertical corner inside the scroll!
 function smooth_sector_val(u, s_prev, s_curr, blend_frac) =
     (u < blend_frac)
         ? let(t = 0.5 * (1 - cos(180 * (u / blend_frac))))
@@ -281,10 +293,10 @@ function smooth_sector_val(u, s_prev, s_curr, blend_frac) =
 
 function conductor_inner_r(ang_deg) =
     let(
-        t0 = 32.0,
-        t1 = 152.0,
-        t2 = 242.0,
-        t3 = 302.0,
+        t0 = 31.0,
+        t1 = 151.0,
+        t2 = 241.0,
+        t3 = 301.0,
         a  = (ang_deg % 360 + 360) % 360,
 
         sec = (a >= t3 || a < t0) ? 0 :
@@ -321,7 +333,7 @@ module dynamic_conductor_ring(wall_add = 0, z_bot = chamber_bot_z, z_h = conduct
 }
 
 // ==========================================
-// Module 3: Open Contour-Hugging Shroud & Lofted Diffuser Ports
+// Module 3: Open Contour-Hugging Shroud & Curved Diffuser Ports
 // ==========================================
 module housing_upper_cap(wall_add = 0) {
     steps = 28;
@@ -355,66 +367,98 @@ module housing_upper_cap(wall_add = 0) {
         polygon(points = pts);
 }
 
-// Helper: rounded-rectangle / stadium cross-section matching the volute channel height & width
-module volute_mouth_profile(w, h, corner_r) {
-    cr = min(corner_r, min(w, h) * 0.48);
+// Cross-section disc oriented along local X axis (perpendicular to flow)
+module diffuser_station(w, h, corner_r) {
+    cr = min(corner_r, min(w, h) * 0.49);
     hull() {
         for (dy = [-(w/2 - cr), (w/2 - cr)]) {
             for (dz = [-(h/2 - cr), (h/2 - cr)]) {
                 translate([0, dy, dz])
-                    sphere(r = cr, $fn = 24);
+                    rotate([0, 90, 0])
+                        cylinder(h = 0.15, r = cr, center = true, $fn = 24);
             }
         }
     }
 }
 
-// Smooth Lofted Volute-to-Pipe Outlet:
-// Transitions seamlessly from the full volute cross-section (rectangular with filleted corners)
-// into the circular tangential outlet pipe using a multi-stage hull() loft!
-module outlet_port(angle_deg, bore_d, is_outer) {
+// Forward-Only Curved Diffuser Outlet with 2-Axis Exit Angles [yaw_deg, pitch_deg]:
+// - Starts cleanly at x = 0 (exact tangent contact point, zero rear bulge)
+// - Curves smoothly outward past the volute wall (zero side-wall breakthrough)
+// - Turns smoothly into final [horizontal_yaw_deg, vertical_pitch_deg] orientation
+module outlet_port(start_angle_deg, exit_angles, bore_d, is_outer) {
+    yaw_end   = exit_angles[0]; // Horizontal angle offset (+ = radial outward)
+    pitch_end = exit_angles[1]; // Vertical angle offset (- = downward, + = upward)
+
     w_add = is_outer ? 2 * wall_thickness : 0;
     d = bore_d + w_add;
     port_z = (chamber_bot_z + chamber_top_z) / 2;
 
-    // Peak volute outer radius & channel radial width at this port
-    r_peak = conductor_inner_r(angle_deg);
-    chan_w = (r_peak - r_imp_max) + w_add;
-    chan_h = conductor_height + w_add;
+    // Sample peak volute outer radius right at start_angle_deg (just before tongue)
+    r_peak = conductor_inner_r(start_angle_deg - 1.5);
+    chan_w = (r_peak - r_imp_max);
+    chan_h = conductor_height;
 
-    // Center of the volute channel mouth vs. center of the circular outlet pipe
-    y_mouth = -(r_peak + (is_outer ? wall_thickness : 0) - chan_w / 2);
-    y_pipe  = -(r_peak - (bore_d / 2) - 0.1);
+    // Starting mouth at x = 0 sits completely inside the expanded volute channel
+    y_start = -(r_peak - chan_w * 0.48);
 
-    // Loft stations along +X (tangential exit direction)
-    x_start = -bore_d * 0.35;
-    x_mid   = transition_len * 0.45;
-    x_end   = transition_len;
-    pipe_len = outlet_length - transition_len + (is_outer ? 0 : 1.5);
+    // End of transition shifts outward (-Y in local frame) so the round pipe clears the
+    // outer volute wall cleanly without slicing back into the scroll!
+    y_end_offset = -(r_peak + wall_thickness + bore_d * 0.45) - sin(max(0, yaw_end)) * (transition_len * 0.45);
+    z_end_offset = port_z + sin(pitch_end) * (transition_len * 0.55);
 
-    rotate([0, 0, angle_deg + 90]) {
-        // Stage 1: Full volute channel mouth -> intermediate oval/stadium diffuser
-        hull() {
-            translate([x_start, y_mouth, port_z])
-                volute_mouth_profile(w = chan_w * 0.96, h = chan_h * 0.96, corner_r = 2.2);
+    steps = 6;
+    rotate([0, 0, start_angle_deg + 90]) {
+        // Multi-segment curved loft from volute mouth (s=0) to circular nozzle entry (s=1)
+        for (i = [0 : steps - 1]) {
+            s0 = i / steps;
+            s1 = (i + 1) / steps;
 
-            translate([x_mid, (y_mouth + y_pipe) / 2, port_z])
-                volute_mouth_profile(w = (chan_w + d) / 2, h = (chan_h + d) / 2, corner_r = d * 0.35);
+            // Smooth cubic easing for position & orientation
+            e0 = s0 * s0 * (3 - 2 * s0);
+            e1 = s1 * s1 * (3 - 2 * s1);
+
+            x0 = transition_len * s0;
+            x1 = transition_len * s1;
+
+            // Outward curve ensures pipe wall never clips back into the volute cylinder
+            y0 = y_start + (y_end_offset - y_start) * pow(s0, 0.85);
+            y1 = y_start + (y_end_offset - y_start) * pow(s1, 0.85);
+
+            z0 = port_z + (z_end_offset - port_z) * e0;
+            z1 = port_z + (z_end_offset - port_z) * e1;
+
+            yaw0   = -yaw_end * e0;
+            yaw1   = -yaw_end * e1;
+            pitch0 = -pitch_end * e0;
+            pitch1 = -pitch_end * e1;
+
+            // Morph cross-section from rounded-rectangle volute mouth -> pure circle
+            w0 = (chan_w * 0.92 + w_add) * (1 - e0) + d * e0;
+            w1 = (chan_w * 0.92 + w_add) * (1 - e1) + d * e1;
+
+            h0 = (chan_h * 0.92 + w_add) * (1 - e0) + d * e0;
+            h1 = (chan_h * 0.92 + w_add) * (1 - e1) + d * e1;
+
+            cr0 = 2.0 * (1 - e0) + (d * 0.5) * e0;
+            cr1 = 2.0 * (1 - e1) + (d * 0.5) * e1;
+
+            hull() {
+                translate([x0, y0, z0])
+                    rotate([0, pitch0, yaw0])
+                        diffuser_station(w = w0, h = h0, corner_r = cr0);
+
+                translate([x1, y1, z1])
+                    rotate([0, pitch1, yaw1])
+                        diffuser_station(w = w1, h = h1, corner_r = cr1);
+            }
         }
 
-        // Stage 2: Intermediate diffuser -> pure circular tangential nozzle
-        hull() {
-            translate([x_mid, (y_mouth + y_pipe) / 2, port_z])
-                volute_mouth_profile(w = (chan_w + d) / 2, h = (chan_h + d) / 2, corner_r = d * 0.35);
-
-            translate([x_end, y_pipe, port_z])
-                rotate([0, 90, 0])
-                    cylinder(h = 0.2, d = d);
-        }
-
-        // Stage 3: Straight circular outlet nozzle extension
-        translate([x_end, y_pipe, port_z]) {
-            rotate([0, 90, 0]) {
-                cylinder(h = max(0.5, pipe_len), d = d);
+        // Straight cylindrical outlet nozzle extending along final [yaw_end, pitch_end]
+        translate([transition_len, y_end_offset, z_end_offset]) {
+            rotate([0, -pitch_end, -yaw_end]) {
+                rotate([0, 90, 0]) {
+                    cylinder(h = nozzle_straight_len + (is_outer ? 0 : 1.5), d = d);
+                }
             }
         }
     }
@@ -436,7 +480,7 @@ module blower_housing() {
                 z_h = conductor_height + 2 * wall_thickness
             );
 
-            // 3. Open contour-hugging upper shroud + bellmouth (trimmed cleanly to volute wall)
+            // 3. Open contour-hugging upper shroud + bellmouth
             intersection() {
                 housing_upper_cap(wall_add = wall_thickness);
                 dynamic_conductor_ring(
@@ -446,9 +490,13 @@ module blower_housing() {
                 );
             }
 
-            // 4. Four smooth-lofted tangential outlet ports
-            for (a = small_outlet_angles) outlet_port(a, small_outlet_id, is_outer = true);
-            for (a = large_outlet_angles) outlet_port(a, large_outlet_id, is_outer = true);
+            // 4. Four smooth-curved 2-axis tangential outlet ports (outer walls)
+            for (idx = [0 : len(small_outlet_angles) - 1]) {
+                outlet_port(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = true);
+            }
+            for (idx = [0 : len(large_outlet_angles) - 1]) {
+                outlet_port(large_outlet_angles[idx], large_outlet_exit_angles[idx], large_outlet_id, is_outer = true);
+            }
         }
 
         // --- Internal Cavities ---
@@ -496,9 +544,13 @@ module blower_housing() {
         translate([-wire_slot_w / 2, -(max_volute_r + 4), -0.5])
             cube([wire_slot_w, max_volute_r + 4, wire_slot_h + 0.5]);
 
-        // 7. Smooth-lofted outlet bores
-        for (a = small_outlet_angles) outlet_port(a, small_outlet_id, is_outer = false);
-        for (a = large_outlet_angles) outlet_port(a, large_outlet_id, is_outer = false);
+        // 7. Four smooth-curved 2-axis tangential outlet bores (inner airflow channels)
+        for (idx = [0 : len(small_outlet_angles) - 1]) {
+            outlet_port(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = false);
+        }
+        for (idx = [0 : len(large_outlet_angles) - 1]) {
+            outlet_port(large_outlet_angles[idx], large_outlet_exit_angles[idx], large_outlet_id, is_outer = false);
+        }
     }
 }
 
