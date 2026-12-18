@@ -2,16 +2,14 @@
 // High-Efficiency 3D Mixed-Flow / Centrifugal Cyclone Blower
 // For T-Motor P1604 (PETG Print-Ready)
 // Fixes:
-//   1. Seamless Parabolic Hub (zero horizontal shelf/ledge)
-//   2. True Inducer-to-Exducer 3D Blades (matches turbocharger reference wheels:
-//      axial-pitched inducer at intake -> smooth S-curve backward-swept exducer)
-//   3. Zero-stairstep smooth blade top edges
-//   4. 100% Unobstructed Tangential Volute Outlets (pipes exit directly from volute peaks)
+//   1. Removed internal plate completely (unified open impeller & shroud cavity)
+//   2. Exact tangent geometry: outlets exit directly from volute peaks at
+//      10:00 (150°), 2:00 (30°), 7:00 (240°), and 5:00 (300°) with zero overlap
 // ==========================================
 
 // --- Render Mode ---
 // Options: "cutaway", "assembly", "housing", "impeller", "impeller_print"
-part_to_render = "housing";
+part_to_render = "cutaway";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
 motor_bell_od = 20.8;         // P1604 outer bell diameter
@@ -30,7 +28,7 @@ impeller_height = 17.5;       // Total impeller height from backplate to inducer
 impeller_disc_t = 1.6;        // Bottom carrier backplate thickness (mm)
 hub_cap_t = 2.6;              // Reinforced T-mount top cap thickness (mm)
 
-num_blades = 10;              // 10 main 3D blades (or 12 for higher static pressure)
+num_blades = 10;              // Number of 3D blades
 blade_t_root = 1.25;          // Blade thickness at hub (mm)
 blade_t_tip  = 0.95;          // Blade thickness at shroud/tip (mm)
 
@@ -50,7 +48,7 @@ shroud_thickness = 1.2;       // Upper impeller shroud wall thickness (mm)
 shroud_running_gap = 1.0;     // Tight running clearance between spinning shroud & housing (mm)
 backplate_z_gap    = 1.0;     // Axial clearance under impeller backplate (mm)
 conductor_base_gap = 2.2;     // Radial gap right after cutwater tongue (mm)
-conductor_expansion = 6.0;    // Dynamic radial expansion into each tangential outlet (mm)
+conductor_expansion = 6.2;    // Dynamic radial expansion into each tangential outlet (mm)
 conductor_height   = 11.5;    // Height of outer volute collector channel (mm)
 
 wall_thickness = 1.8;         // Housing outer wall thickness (mm)
@@ -59,49 +57,47 @@ intake_bell_h = 5.0;          // Smooth bellmouth entry height above impeller ey
 wire_slot_w = 5.5;
 wire_slot_h = 2.5;
 
-// --- Four Tangential Air Outlets (12:00 = +Y = 90 deg, CCW swirl) ---
+// --- Four Tangential Air Outlets (Exact Azimuth of Tangent Contact on Volute) ---
+// 12:00 = +Y = 90 deg, CCW swirl
 small_outlet_angles = [150, 30];   // 10:00 and 2:00
 large_outlet_angles = [240, 300];  // 19:00 (7:00) and 17:00 (5:00)
 small_outlet_id = 6.5;
 large_outlet_id = 9.5;
-outlet_length = 12.0;
+outlet_length = 14.0;
 
 $fn = 96;
 
 // ==========================================
 // Derived Coordinates (Strictly Synchronized)
 // ==========================================
-hub_id = motor_bell_od + 2 * motor_radial_gap;          // 22.4 mm inner cup over motor
+hub_id = motor_bell_od + 2 * motor_radial_gap;             // 22.4 mm inner cup over motor
 hub_wall_t = 1.4;
 r_hub_top = (hub_id / 2) + hub_wall_t + inducer_hub_r_add; // 13.8 mm seamless top cap radius
-hub_height = impeller_height * 0.88;                    // 15.4 mm central hub height
+hub_height = impeller_height * 0.88;                       // 15.4 mm central hub height
 
-motor_top_z = base_pedestal_h + motor_height;           // 19.5 mm
-impeller_hub_top_z = motor_top_z + hub_cap_t;           // 22.1 mm
-impeller_bot_z = impeller_hub_top_z - hub_height;       // 6.7 mm
-impeller_top_z = impeller_bot_z + impeller_height;      // 24.2 mm
+motor_top_z = base_pedestal_h + motor_height;              // 19.5 mm
+impeller_hub_top_z = motor_top_z + hub_cap_t;              // 22.1 mm
+impeller_bot_z = impeller_hub_top_z - hub_height;          // 6.7 mm
+impeller_top_z = impeller_bot_z + impeller_height;         // 24.2 mm
 
-r_imp_max = impeller_od / 2;                            // 33.0 mm
-r_shroud_in  = shroud_eye_id / 2;                       // 18.5 mm
-r_shroud_out = r_imp_max * shroud_outer_ratio;          // 29.7 mm
-z_shroud_out = impeller_height * shroud_exit_z_ratio;   // 8.4 mm
+r_imp_max = impeller_od / 2;                               // 33.0 mm
+r_shroud_in  = shroud_eye_id / 2;                          // 18.5 mm
+r_shroud_out = r_imp_max * shroud_outer_ratio;             // 29.7 mm
+z_shroud_out = impeller_height * shroud_exit_z_ratio;      // 8.4 mm
 
-chamber_bot_z = impeller_bot_z - backplate_z_gap;       // 5.7 mm
-chamber_top_z = chamber_bot_z + conductor_height;       // 17.2 mm
-intake_top_z  = impeller_top_z + intake_bell_h;         // 29.2 mm
+chamber_bot_z = impeller_bot_z - backplate_z_gap;          // 5.7 mm
+chamber_top_z = chamber_bot_z + conductor_height;          // 17.2 mm
+intake_top_z  = impeller_top_z + intake_bell_h;            // 29.2 mm
 
 // ==========================================
 // Seamless Meridional Hub & Shroud Profiles
 // ==========================================
-// Continuous smooth curve from top hub cap (r_hub_top, hub_height)
-// all the way to the outer backplate rim (r_imp_max, impeller_disc_t) -> ZERO horizontal shelf!
 function hub_r_profile(u) =
     r_hub_top + (r_imp_max - r_hub_top) * pow(u, 1.35);
 
 function hub_z_profile(u) =
     impeller_disc_t + (hub_height - impeller_disc_t) * pow(1 - u, 2.35);
 
-// Shroud inner surface curve (sweeps smoothly from intake eye down to discharge)
 function shroud_r_profile(u) =
     r_shroud_in + (r_shroud_out - r_shroud_in) * pow(u, 1.15);
 
@@ -111,16 +107,12 @@ function shroud_z_profile(u) =
 // ==========================================
 // True 3D Turbo-Style Blade Loft Generator
 // ==========================================
-// v in [0..1]: meridional flow path (0 = top intake inducer, 1 = outer rim exducer)
-// w in [0..1]: spanwise direction (0 = hub surface, 1 = shroud inner surface)
 function blade_point(v, w, side, shroud_inset = 0) =
     let(
-        // Hub contour point (embed slightly into hub at w=0 for solid manifold union)
         w_eff = (w == 0) ? -0.025 : w,
         r_h = hub_r_profile(v),
         z_h = hub_z_profile(v),
 
-        // Shroud contour point (extends smoothly to outer rim past shroud exit)
         r_s = (v <= 0.82)
               ? shroud_r_profile(v / 0.82)
               : r_shroud_out + (r_imp_max - r_shroud_out) * ((v - 0.82) / 0.18),
@@ -128,28 +120,17 @@ function blade_point(v, w, side, shroud_inset = 0) =
               ? shroud_z_profile(v / 0.82)
               : z_shroud_out * (1 - 0.35 * ((v - 0.82) / 0.18)),
 
-        // Apply subtle shroud seat inset only on the upper edge when rendering 2-piece print
         z_s = (v <= 0.82) ? (z_s_raw - shroud_inset) : z_s_raw,
 
         r_base = r_h + (r_s - r_h) * w_eff,
         z_base = z_h + (z_s - z_h) * w_eff,
 
-        // 1. Inducer Axial-to-Radial Twist (Vertical Bending):
-        // At intake (v=0), blade meets hub cap radially (w=0 -> 0 deg) and leans forward
-        // at the shroud edge (w=1 -> +inducer_lean_deg) to slice into incoming axial airflow.
         theta_inducer = inducer_lean_deg * w * pow(1 - v, 1.6),
-
-        // 2. Exducer Backward Sweep (Horizontal Bending):
-        // Starts tangentially at v=0 (smooth S-curve inflection) and sweeps backward
-        // toward the outer rim for high-efficiency static pressure conversion.
         theta_exducer = -exducer_sweep_deg * pow(v, 1.75),
-
-        // 3. Smooth Airfoil Camber:
-        theta_camber = -blade_camber_deg * sin(v * 180) * (0.4 + 0.6 * w),
+        theta_camber  = -blade_camber_deg * sin(v * 180) * (0.4 + 0.6 * w),
 
         theta_total = theta_inducer + theta_exducer + theta_camber,
 
-        // Smooth thickness taper from hub root to tip and leading/trailing edges
         edge_taper = 0.72 + 0.28 * sin(v * 180),
         thick = (blade_t_root + (blade_t_tip - blade_t_root) * w) * edge_taper,
         d_theta = (side * (thick / 2) / max(r_base, 1.0)) * (180 / PI),
@@ -187,7 +168,6 @@ module single_3d_blade(v_steps = 26, w_steps = 12, shroud_inset = 0) {
             for (iw = [0 : w_steps - 1])
                 [idx(stride, iv, iw), idx(stride, iv+1, iw), idx(stride, iv+1, iw+1), idx(stride, iv, iw+1)]
     ];
-
     edge_v0 = [
         for (iw = [0 : w_steps - 1])
             [idx(0, 0, iw), idx(stride, 0, iw), idx(stride, 0, iw+1), idx(0, 0, iw+1)]
@@ -233,7 +213,6 @@ module impeller_shroud_ring() {
 
 module impeller_rotor_core(shroud_inset = 0) {
     hub_steps = 28;
-    // Completely continuous parabolic hub from top cap to backplate rim (zero horizontal ledge)
     hub_profile = concat(
         [[0, 0], [r_imp_max, 0], [r_imp_max, impeller_disc_t]],
         [for (i = [hub_steps : -1 : 0])
@@ -245,26 +224,21 @@ module impeller_rotor_core(shroud_inset = 0) {
 
     difference() {
         union() {
-            // 1. Continuous parabolic hub + backplate
             rotate_extrude(convexity = 4)
                 polygon(points = hub_profile);
 
-            // 2. 10 True 3D Inducer-to-Exducer Blades (smooth top edges, zero stair-stepping)
             for (b = [0 : num_blades - 1]) {
                 rotate([0, 0, b * (360 / num_blades)])
                     single_3d_blade(v_steps = 26, w_steps = 12, shroud_inset = shroud_inset);
             }
         }
 
-        // Inner hollow cavity clearing the 20.8mm rotating motor bell
         translate([0, 0, -0.5])
             cylinder(h = hub_height - hub_cap_t + 0.5, d = hub_id);
 
-        // Center 1.60mm P1604 T-mount shaft bore
         translate([0, 0, -0.5])
             cylinder(h = hub_height + 2, d = motor_shaft_d);
 
-        // Four M2 T-mount screw holes (5.0mm pitch) on reinforced top cap
         for (ang = [45, 135, 225, 315]) {
             translate([(motor_tmount_pitch / 2) * cos(ang),
                        (motor_tmount_pitch / 2) * sin(ang),
@@ -272,7 +246,6 @@ module impeller_rotor_core(shroud_inset = 0) {
                 cylinder(h = hub_cap_t + 1.5, d = motor_screw_d);
         }
 
-        // Four motor cooling extraction holes
         for (ang = [0, 90, 180, 270]) {
             translate([6.8 * cos(ang), 6.8 * sin(ang), hub_height - hub_cap_t - 0.5])
                 cylinder(h = hub_cap_t + 1.5, d = 2.4);
@@ -288,27 +261,25 @@ module cyclone_impeller() {
 }
 
 // ==========================================
-// Module 2: Dynamic Outer Airflow Conductor (Aligned Volute)
+// Module 2: Dynamic Outer Airflow Conductor (Exact Azimuth Volute)
 // ==========================================
-// Note on Tangential Geometry:
-// When a pipe is placed at rotate([0,0,angle_deg]) and offset by -Y (tan_offset),
-// it points in the +X (CCW tangent) direction, and its center/exit plane sits at
-// roughly (angle_deg - 28 deg). Therefore, the volute spiral must reach its
-// MAXIMUM radius at (angle_deg - 28 deg), and step back in at the cutwater tongue
-// right AFTER the pipe exits (at angle_deg - 22 deg)!
+// Cutwater tongues sit 4 deg downstream (CCW) of each port azimuth:
+//   30° -> tongue at 34°
+//   150° -> tongue at 154°
+//   240° -> tongue at 244°
+//   300° -> tongue at 304°
 function sector_scale(idx) =
-    (idx == 0) ? 0.72 : // feeds small 2:00 port
-    (idx == 1) ? 0.72 : // feeds small 10:00 port
-    (idx == 2) ? 1.15 : // feeds large 7:00 port
-                 1.15;  // feeds large 5:00 port
+    (idx == 0) ? 0.72 : // 304 -> 34 (feeds small 2:00 port at 30°)
+    (idx == 1) ? 0.72 : // 34 -> 154 (feeds small 10:00 port at 150°)
+    (idx == 2) ? 1.15 : // 154 -> 244 (feeds large 7:00 port at 240°)
+                 1.15;  // 244 -> 304 (feeds large 5:00 port at 300°)
 
 function conductor_inner_r(ang_deg) =
     let(
-        // Cutwater tongue angles placed immediately downstream (CCW) of each port exit
-        t0 = 30  - 20, // 10 deg
-        t1 = 150 - 20, // 130 deg
-        t2 = 240 - 20, // 220 deg
-        t3 = 300 - 20, // 280 deg
+        t0 = 34.0,
+        t1 = 154.0,
+        t2 = 244.0,
+        t3 = 304.0,
         a  = (ang_deg % 360 + 360) % 360,
 
         sec = (a >= t3 || a < t0) ? 0 :
@@ -323,7 +294,7 @@ function conductor_inner_r(ang_deg) =
     r_imp_max + conductor_base_gap + conductor_expansion * sector_scale(sec) * pow(prog, 0.85);
 
 module dynamic_conductor_ring(wall_add = 0, z_bot = chamber_bot_z, z_h = conductor_height) {
-    seg = 180;
+    seg = 240;
     pts = [
         for (i = [0 : seg - 1])
             let(
@@ -338,15 +309,19 @@ module dynamic_conductor_ring(wall_add = 0, z_bot = chamber_bot_z, z_h = conduct
 }
 
 // ==========================================
-// Module 3: Contour-Hugging Shroud & Housing
+// Module 3: Open Contour-Hugging Shroud & Tangential Ports
 // ==========================================
-module housing_shroud_shell(wall_add = 0) {
+// Builds a clean dome/bellmouth shroud whose bottom edge stops cleanly at chamber_top_z
+// (ZERO internal floor plate across the impeller!).
+module housing_upper_cap(wall_add = 0) {
     steps = 28;
     gap = shroud_running_gap + shroud_thickness + wall_add;
-    max_outer_r = r_imp_max + conductor_base_gap + conductor_expansion * 1.15 + wall_add + 2.0;
+    max_outer_r = r_imp_max + conductor_base_gap + conductor_expansion * 1.15 + wall_add + 3.0;
+    r_eye = r_shroud_in + shroud_running_gap + wall_add;
 
+    // Closed annular cross-section for rotate_extrude (starts at r_eye, never touches r=0!)
     pts = concat(
-        [[r_shroud_in + shroud_running_gap + wall_add, intake_top_z]],
+        [[r_eye, intake_top_z]],
         [for (i = [0 : steps])
             let(
                 u = i / steps,
@@ -356,29 +331,38 @@ module housing_shroud_shell(wall_add = 0) {
             [r, z]
         ],
         [[max_outer_r, chamber_top_z + wall_add]],
-        [[0, chamber_top_z + wall_add]],
-        [[0, intake_top_z]]
+        [[max_outer_r, chamber_top_z - 0.1]],
+        [for (i = [steps : -1 : 0])
+            let(
+                u = i / steps,
+                r = shroud_r_profile(u) + shroud_running_gap + shroud_thickness,
+                z = impeller_bot_z + shroud_z_profile(u) + shroud_running_gap
+            )
+            [r, z]
+        ],
+        [[r_shroud_in + shroud_running_gap, intake_top_z]]
     );
     rotate_extrude(convexity = 4)
         polygon(points = pts);
 }
 
+// Exact Tangential Outlet Geometry:
+// Rotating by (angle_deg + 90) puts the -Y axis at exact azimuth = angle_deg,
+// and points +X in the exact CCW tangential exit direction!
 module outlet_port(angle_deg, bore_d, is_outer) {
     d = is_outer ? bore_d + 2 * wall_thickness : bore_d;
     port_z = (chamber_bot_z + chamber_top_z) / 2;
 
-    // Sample the maximum volute radius right at the port's exit azimuth (angle_deg - 24 deg)
-    r_peak = conductor_inner_r(angle_deg - 24);
-
-    // Align the outer wall of the bore flush inside the peak volute wall
+    // Sample the peak volute radius right at the exact tangent point (angle_deg)
+    r_peak = conductor_inner_r(angle_deg);
     tan_offset = r_peak - (bore_d / 2) - 0.1;
 
-    // Start the bore deep inside the volute pocket (-r_peak * 0.75) so it cuts
-    // completely through the volute wall with zero blockage!
-    start_x = -r_peak * 0.75;
-    total_len = r_peak * 0.75 + (r_peak * 0.45) + outlet_length + (is_outer ? 0 : 1.5);
+    // Start slightly inside the volute pocket (-bore_d * 0.4) so the bore opens cleanly
+    // into the spiral channel without poking backward out the opposite wall!
+    start_x = -bore_d * 0.45;
+    total_len = (bore_d * 0.45) + outlet_length + (is_outer ? 0 : 1.5);
 
-    rotate([0, 0, angle_deg]) {
+    rotate([0, 0, angle_deg + 90]) {
         translate([start_x, -tan_offset, port_z]) {
             rotate([0, 90, 0]) {
                 cylinder(h = total_len, d = d);
@@ -403,13 +387,9 @@ module blower_housing() {
                 z_h = conductor_height + 2 * wall_thickness
             );
 
-            // 3. Contour-hugging upper shroud + bellmouth intake (trimmed cleanly to volute contour)
+            // 3. Open contour-hugging upper shroud + bellmouth (trimmed cleanly to volute wall)
             intersection() {
-                difference() {
-                    housing_shroud_shell(wall_add = wall_thickness);
-                    translate([0, 0, -1])
-                        cylinder(h = intake_top_z + 5, d = shroud_eye_id + 2 * shroud_running_gap);
-                }
+                housing_upper_cap(wall_add = wall_thickness);
                 dynamic_conductor_ring(
                     wall_add = wall_thickness,
                     z_bot = chamber_top_z - 1.0,
@@ -430,16 +410,15 @@ module blower_housing() {
             z_h = conductor_height
         );
 
-        // 2. Contour-hugging upper shroud inner cavity
-        difference() {
-            housing_shroud_shell(wall_add = 0);
-            translate([0, 0, -1])
-                cylinder(h = intake_top_z + 5, d = shroud_eye_id + 2 * shroud_running_gap);
-        }
+        // 2. Open upper impeller & shroud clearance space (guarantees zero internal obstruction)
+        translate([0, 0, chamber_top_z - 0.5])
+            cylinder(h = (impeller_top_z - chamber_top_z) + 0.5,
+                     r1 = r_shroud_out + shroud_running_gap + shroud_thickness,
+                     r2 = r_shroud_in + shroud_running_gap);
 
         // 3. Top bellmouth intake bore with smooth entry flare
-        translate([0, 0, impeller_top_z - 1.0])
-            cylinder(h = intake_bell_h + 2.0,
+        translate([0, 0, impeller_top_z - 0.5])
+            cylinder(h = intake_bell_h + 1.5,
                      d1 = shroud_eye_id + 2 * shroud_running_gap,
                      d2 = shroud_eye_id + 2 * shroud_running_gap + 3.5);
 
@@ -468,7 +447,7 @@ module blower_housing() {
         translate([-wire_slot_w / 2, -(max_volute_r + 4), -0.5])
             cube([wire_slot_w, max_volute_r + 4, wire_slot_h + 0.5]);
 
-        // 7. Outlet bores (cut cleanly all the way from inside the volute pocket through the nozzle)
+        // 7. Outlet bores (cut cleanly from inside each volute peak out through the nozzle)
         for (a = small_outlet_angles) outlet_port(a, small_outlet_id, is_outer = false);
         for (a = large_outlet_angles) outlet_port(a, large_outlet_id, is_outer = false);
     }
