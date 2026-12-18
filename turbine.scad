@@ -1,15 +1,15 @@
 // ==========================================
 // High-Efficiency 3D Mixed-Flow / Centrifugal Cyclone Blower
 // For T-Motor P1604 (PETG Print-Ready)
-// Fixes:
-//   1. Removed internal plate completely (unified open impeller & shroud cavity)
-//   2. Exact tangent geometry: outlets exit directly from volute peaks at
-//      10:00 (150°), 2:00 (30°), 7:00 (240°), and 5:00 (300°) with zero overlap
+// Upgrade:
+//   - Smooth lofted transitions from the rectangular volute channel into each
+//     circular tangential outlet (eliminates hard 90-degree wall-to-pipe step)
+//   - Rounded cutwater tongues & filleted volute corners for smooth airflow
 // ==========================================
 
 // --- Render Mode ---
 // Options: "cutaway", "assembly", "housing", "impeller", "impeller_print"
-part_to_render = "cutaway";
+part_to_render = "housing";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
 motor_bell_od = 20.8;         // P1604 outer bell diameter
@@ -44,12 +44,14 @@ shroud_outer_ratio = 0.90;    // Upper shroud covers 90% of impeller OD
 shroud_exit_z_ratio = 0.48;   // Height ratio where upper impeller shroud ends
 shroud_thickness = 1.2;       // Upper impeller shroud wall thickness (mm)
 
-// --- Contour-Hugging Clearance & Dynamic Outer Volute Conductor ---
+// --- Contour-Hugging Clearance & Smooth Volute Conductor ---
 shroud_running_gap = 1.0;     // Tight running clearance between spinning shroud & housing (mm)
 backplate_z_gap    = 1.0;     // Axial clearance under impeller backplate (mm)
 conductor_base_gap = 2.2;     // Radial gap right after cutwater tongue (mm)
 conductor_expansion = 6.2;    // Dynamic radial expansion into each tangential outlet (mm)
 conductor_height   = 11.5;    // Height of outer volute collector channel (mm)
+tongue_blend_deg   = 14.0;    // Smooth rounded cutwater tongue blend angle (deg)
+transition_len     = 9.0;     // Length of smooth lofted volute-to-pipe funnel (mm)
 
 wall_thickness = 1.8;         // Housing outer wall thickness (mm)
 base_pedestal_h = 4.0;        // Thickness of bottom motor mounting plate (mm)
@@ -58,7 +60,6 @@ wire_slot_w = 5.5;
 wire_slot_h = 2.5;
 
 // --- Four Tangential Air Outlets (Exact Azimuth of Tangent Contact on Volute) ---
-// 12:00 = +Y = 90 deg, CCW swirl
 small_outlet_angles = [150, 30];   // 10:00 and 2:00
 large_outlet_angles = [240, 300];  // 19:00 (7:00) and 17:00 (5:00)
 small_outlet_id = 6.5;
@@ -261,37 +262,48 @@ module cyclone_impeller() {
 }
 
 // ==========================================
-// Module 2: Dynamic Outer Airflow Conductor (Exact Azimuth Volute)
+// Module 2: Smooth Dynamic Volute Conductor (Rounded Cutwaters)
 // ==========================================
-// Cutwater tongues sit 4 deg downstream (CCW) of each port azimuth:
-//   30° -> tongue at 34°
-//   150° -> tongue at 154°
-//   240° -> tongue at 244°
-//   300° -> tongue at 304°
 function sector_scale(idx) =
-    (idx == 0) ? 0.72 : // 304 -> 34 (feeds small 2:00 port at 30°)
-    (idx == 1) ? 0.72 : // 34 -> 154 (feeds small 10:00 port at 150°)
-    (idx == 2) ? 1.15 : // 154 -> 244 (feeds large 7:00 port at 240°)
-                 1.15;  // 244 -> 304 (feeds large 5:00 port at 300°)
+    (idx == 0) ? 0.72 : // 300 -> 30 (feeds small 2:00 port)
+    (idx == 1) ? 0.72 : // 30 -> 150 (feeds small 10:00 port)
+    (idx == 2) ? 1.15 : // 150 -> 240 (feeds large 7:00 port)
+                 1.15;  // 240 -> 300 (feeds large 5:00 port)
+
+// Smooth cosine-rounded cutwater tongue over tongue_blend_deg
+// Eliminates the sharp 90-degree vertical corner inside the scroll!
+function smooth_sector_val(u, s_prev, s_curr, blend_frac) =
+    (u < blend_frac)
+        ? let(t = 0.5 * (1 - cos(180 * (u / blend_frac))))
+          s_prev * (1 - t)
+        : let(u_exp = (u - blend_frac) / (1 - blend_frac))
+          s_curr * pow(u_exp, 0.85);
 
 function conductor_inner_r(ang_deg) =
     let(
-        t0 = 34.0,
-        t1 = 154.0,
-        t2 = 244.0,
-        t3 = 304.0,
+        t0 = 32.0,
+        t1 = 152.0,
+        t2 = 242.0,
+        t3 = 302.0,
         a  = (ang_deg % 360 + 360) % 360,
 
         sec = (a >= t3 || a < t0) ? 0 :
               (a >= t0 && a < t1) ? 1 :
               (a >= t1 && a < t2) ? 2 : 3,
 
-        prog = (sec == 0) ? (((a >= t3) ? a - t3 : a + (360 - t3)) / (360 - t3 + t0)) :
-               (sec == 1) ? ((a - t0) / (t1 - t0)) :
-               (sec == 2) ? ((a - t1) / (t2 - t1)) :
-                            ((a - t2) / (t3 - t2))
+        span = (sec == 0) ? (360 - t3 + t0) :
+               (sec == 1) ? (t1 - t0) :
+               (sec == 2) ? (t2 - t1) : (t3 - t2),
+
+        prog = (sec == 0) ? (((a >= t3) ? a - t3 : a + (360 - t3)) / span) :
+               (sec == 1) ? ((a - t0) / span) :
+               (sec == 2) ? ((a - t1) / span) : ((a - t2) / span),
+
+        prev_sec = (sec + 3) % 4,
+        blend_f = min(0.35, tongue_blend_deg / span),
+        exp_val = smooth_sector_val(prog, sector_scale(prev_sec), sector_scale(sec), blend_f)
     )
-    r_imp_max + conductor_base_gap + conductor_expansion * sector_scale(sec) * pow(prog, 0.85);
+    r_imp_max + conductor_base_gap + conductor_expansion * exp_val;
 
 module dynamic_conductor_ring(wall_add = 0, z_bot = chamber_bot_z, z_h = conductor_height) {
     seg = 240;
@@ -309,17 +321,14 @@ module dynamic_conductor_ring(wall_add = 0, z_bot = chamber_bot_z, z_h = conduct
 }
 
 // ==========================================
-// Module 3: Open Contour-Hugging Shroud & Tangential Ports
+// Module 3: Open Contour-Hugging Shroud & Lofted Diffuser Ports
 // ==========================================
-// Builds a clean dome/bellmouth shroud whose bottom edge stops cleanly at chamber_top_z
-// (ZERO internal floor plate across the impeller!).
 module housing_upper_cap(wall_add = 0) {
     steps = 28;
     gap = shroud_running_gap + shroud_thickness + wall_add;
     max_outer_r = r_imp_max + conductor_base_gap + conductor_expansion * 1.15 + wall_add + 3.0;
     r_eye = r_shroud_in + shroud_running_gap + wall_add;
 
-    // Closed annular cross-section for rotate_extrude (starts at r_eye, never touches r=0!)
     pts = concat(
         [[r_eye, intake_top_z]],
         [for (i = [0 : steps])
@@ -346,26 +355,66 @@ module housing_upper_cap(wall_add = 0) {
         polygon(points = pts);
 }
 
-// Exact Tangential Outlet Geometry:
-// Rotating by (angle_deg + 90) puts the -Y axis at exact azimuth = angle_deg,
-// and points +X in the exact CCW tangential exit direction!
+// Helper: rounded-rectangle / stadium cross-section matching the volute channel height & width
+module volute_mouth_profile(w, h, corner_r) {
+    cr = min(corner_r, min(w, h) * 0.48);
+    hull() {
+        for (dy = [-(w/2 - cr), (w/2 - cr)]) {
+            for (dz = [-(h/2 - cr), (h/2 - cr)]) {
+                translate([0, dy, dz])
+                    sphere(r = cr, $fn = 24);
+            }
+        }
+    }
+}
+
+// Smooth Lofted Volute-to-Pipe Outlet:
+// Transitions seamlessly from the full volute cross-section (rectangular with filleted corners)
+// into the circular tangential outlet pipe using a multi-stage hull() loft!
 module outlet_port(angle_deg, bore_d, is_outer) {
-    d = is_outer ? bore_d + 2 * wall_thickness : bore_d;
+    w_add = is_outer ? 2 * wall_thickness : 0;
+    d = bore_d + w_add;
     port_z = (chamber_bot_z + chamber_top_z) / 2;
 
-    // Sample the peak volute radius right at the exact tangent point (angle_deg)
+    // Peak volute outer radius & channel radial width at this port
     r_peak = conductor_inner_r(angle_deg);
-    tan_offset = r_peak - (bore_d / 2) - 0.1;
+    chan_w = (r_peak - r_imp_max) + w_add;
+    chan_h = conductor_height + w_add;
 
-    // Start slightly inside the volute pocket (-bore_d * 0.4) so the bore opens cleanly
-    // into the spiral channel without poking backward out the opposite wall!
-    start_x = -bore_d * 0.45;
-    total_len = (bore_d * 0.45) + outlet_length + (is_outer ? 0 : 1.5);
+    // Center of the volute channel mouth vs. center of the circular outlet pipe
+    y_mouth = -(r_peak + (is_outer ? wall_thickness : 0) - chan_w / 2);
+    y_pipe  = -(r_peak - (bore_d / 2) - 0.1);
+
+    // Loft stations along +X (tangential exit direction)
+    x_start = -bore_d * 0.35;
+    x_mid   = transition_len * 0.45;
+    x_end   = transition_len;
+    pipe_len = outlet_length - transition_len + (is_outer ? 0 : 1.5);
 
     rotate([0, 0, angle_deg + 90]) {
-        translate([start_x, -tan_offset, port_z]) {
+        // Stage 1: Full volute channel mouth -> intermediate oval/stadium diffuser
+        hull() {
+            translate([x_start, y_mouth, port_z])
+                volute_mouth_profile(w = chan_w * 0.96, h = chan_h * 0.96, corner_r = 2.2);
+
+            translate([x_mid, (y_mouth + y_pipe) / 2, port_z])
+                volute_mouth_profile(w = (chan_w + d) / 2, h = (chan_h + d) / 2, corner_r = d * 0.35);
+        }
+
+        // Stage 2: Intermediate diffuser -> pure circular tangential nozzle
+        hull() {
+            translate([x_mid, (y_mouth + y_pipe) / 2, port_z])
+                volute_mouth_profile(w = (chan_w + d) / 2, h = (chan_h + d) / 2, corner_r = d * 0.35);
+
+            translate([x_end, y_pipe, port_z])
+                rotate([0, 90, 0])
+                    cylinder(h = 0.2, d = d);
+        }
+
+        // Stage 3: Straight circular outlet nozzle extension
+        translate([x_end, y_pipe, port_z]) {
             rotate([0, 90, 0]) {
-                cylinder(h = total_len, d = d);
+                cylinder(h = max(0.5, pipe_len), d = d);
             }
         }
     }
@@ -397,7 +446,7 @@ module blower_housing() {
                 );
             }
 
-            // 4. Four tangential outlet ports
+            // 4. Four smooth-lofted tangential outlet ports
             for (a = small_outlet_angles) outlet_port(a, small_outlet_id, is_outer = true);
             for (a = large_outlet_angles) outlet_port(a, large_outlet_id, is_outer = true);
         }
@@ -410,7 +459,7 @@ module blower_housing() {
             z_h = conductor_height
         );
 
-        // 2. Open upper impeller & shroud clearance space (guarantees zero internal obstruction)
+        // 2. Open upper impeller & shroud clearance space
         translate([0, 0, chamber_top_z - 0.5])
             cylinder(h = (impeller_top_z - chamber_top_z) + 0.5,
                      r1 = r_shroud_out + shroud_running_gap + shroud_thickness,
@@ -447,7 +496,7 @@ module blower_housing() {
         translate([-wire_slot_w / 2, -(max_volute_r + 4), -0.5])
             cube([wire_slot_w, max_volute_r + 4, wire_slot_h + 0.5]);
 
-        // 7. Outlet bores (cut cleanly from inside each volute peak out through the nozzle)
+        // 7. Smooth-lofted outlet bores
         for (a = small_outlet_angles) outlet_port(a, small_outlet_id, is_outer = false);
         for (a = large_outlet_angles) outlet_port(a, large_outlet_id, is_outer = false);
     }
