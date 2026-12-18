@@ -1,16 +1,19 @@
 // ==========================================
 // High-Efficiency 3D Mixed-Flow / Centrifugal Cyclone Blower
 // For T-Motor P1604 (PETG Print-Ready)
-// Architecture:
-//   1. Housing Wall Export Ports: Clean tangential cylindrical ports with
-//      internal funnel cutouts into the volute scroll.
-//   2. Curved Outlet Pipes: Constant-diameter circular-arc pipes sweeping
-//      smoothly from each cylindrical export port to [horizontal_yaw, vertical_pitch].
+// Render Modes:
+//   "cutaway"          - Full assembly cross-section
+//   "assembly"         - Full assembled blower + impeller
+//   "housing"          - Complete housing (1-piece view)
+//   "housing_cutaway"  - Housing-only cross-section
+//   "housing_print"    - 2-piece PETG print layout (Base Volute + Top Shroud Lid)
+//   "impeller"         - Complete impeller (1-piece view)
+//   "impeller_cutaway" - Impeller-only cross-section
+//   "impeller_print"   - 2-piece PETG print layout (Rotor Core + Flipped Shroud Ring)
 // ==========================================
 
 // --- Render Mode ---
-// Options: "cutaway", "assembly", "housing", "impeller", "impeller_print"
-part_to_render = "housing";
+part_to_render = "housing_print";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
 motor_bell_od = 20.8;         // P1604 outer bell diameter
@@ -54,17 +57,15 @@ tongue_blend_deg   = 14.0;    // Smooth rounded cutwater tongue blend angle (deg
 wall_thickness = 1.8;         // Housing outer wall thickness (mm)
 base_pedestal_h = 4.0;        // Thickness of bottom motor mounting plate (mm)
 intake_bell_h = 5.0;          // Smooth bellmouth entry height above impeller eye (mm)
+housing_split_lip = 1.2;      // Interlocking alignment lip height for 2-piece housing print (mm)
 wire_slot_w = 5.5;
 wire_slot_h = 2.5;
 
 // --- Four Tangential Air Outlets & Curved Pipe Angles ---
-// Start azimuths on volute (12:00 = +Y = 90 deg, CCW swirl)
 small_outlet_angles = [150, 30];   // 10:00 and 2:00
 large_outlet_angles = [240, 300];  // 19:00 (7:00) and 17:00 (5:00)
 
 // Configurable final pipe exit angles: [horizontal_yaw_deg, vertical_pitch_deg]
-//   horizontal_yaw_deg: 0 = pure tangential, + = bends radially outward, - = bends inward
-//   vertical_pitch_deg: 0 = level horizontal, - = bends downward (into skirt), + = upward
 small_outlet_exit_angles = [
     [60, 0],    // 10:00 small outlet: [horizontal, vertical]
     [110, 0]    //  2:00 small outlet: [horizontal, vertical]
@@ -76,7 +77,7 @@ large_outlet_exit_angles = [
 
 small_outlet_id     = 6.5;
 large_outlet_id     = 9.5;
-export_port_stub    = 3.0;    // Length of straight cylindrical export port on housing wall (mm)
+export_port_stub    = 3.5;    // Length of straight cylindrical export port on housing wall (mm)
 pipe_bend_radius    = 11.0;   // Centerline bend radius of the curved outlet pipe (mm)
 nozzle_straight_len = 7.0;    // Straight cylindrical nozzle tip length after curve (mm)
 
@@ -333,7 +334,7 @@ module dynamic_conductor_ring(wall_add = 0, z_bot = chamber_bot_z, z_h = conduct
 }
 
 // ==========================================
-// Module 3: Housing Export Port + Curved Cylindrical Pipe
+// Module 3: Seamless Housing Export Port + Curved Pipe
 // ==========================================
 module housing_upper_cap(wall_add = 0) {
     steps = 28;
@@ -367,79 +368,81 @@ module housing_upper_cap(wall_add = 0) {
         polygon(points = pts);
 }
 
-// Helper: compute curved pipe centerline point & tangent angles at parameter s in [0..1]
-// Sweeps a smooth circular arc from (0,0,0) heading +X to final [yaw_deg, pitch_deg]
 function pipe_arc_pos(s, yaw_deg, pitch_deg, R_arc) =
     let(
         yaw_rad   = yaw_deg * PI / 180,
         pitch_rad = pitch_deg * PI / 180,
-        // Horizontal circular arc in XY (bending outward toward -Y for positive yaw_deg)
         x_xy = (abs(yaw_deg) < 0.1)
                ? R_arc * s
                : (R_arc / abs(yaw_rad)) * sin(abs(yaw_deg) * s),
         y_xy = (abs(yaw_deg) < 0.1)
                ? 0
                : -sign(yaw_deg) * (R_arc / abs(yaw_rad)) * (1 - cos(abs(yaw_deg) * s)),
-        // Scale XY projection by cos(pitch) and apply smooth vertical arc in Z
         z_arc = (abs(pitch_deg) < 0.1)
                 ? 0
                 : sign(pitch_deg) * (R_arc / max(abs(pitch_rad), 0.1)) * (1 - cos(abs(pitch_deg) * s))
     )
     [x_xy * cos(pitch_deg * s * 0.5), y_xy * cos(pitch_deg * s * 0.5), z_arc];
 
-// 1) Cylindrical Export Port on the Housing Wall + Internal Funnel Cutout
+// 1) Seamless Cylindrical Export Port on the Housing Wall + Internal Funnel Cutout
+// Rear end of the cylinder is tucked inside the volute wall & rounded so there is zero
+// protruding flat cap beside the cutwater tongue!
 module housing_export_port(start_angle_deg, bore_d, is_outer) {
     d = is_outer ? bore_d + 2 * wall_thickness : bore_d;
     port_z = (chamber_bot_z + chamber_top_z) / 2;
     r_peak = conductor_inner_r(start_angle_deg - 1.5);
 
-    // Center of the cylindrical port sits cleanly outside the volute scroll wall
-    y_port = -(r_peak + wall_thickness * 0.5 + bore_d * 0.35);
+    // Align outer wall of export collar flush with outer volute wall (no hanging outer lip)
+    y_port = -(r_peak + wall_thickness - d / 2);
 
     rotate([0, 0, start_angle_deg + 90]) {
         if (is_outer) {
-            // Cylindrical export port collar extending out of the housing wall
-            translate([-2.0, y_port, port_z])
-                rotate([0, 90, 0])
-                    cylinder(h = export_port_stub + 2.0, d = d);
-        } else {
-            // Smooth conical funnel cutout inside the volute wall connecting into the cylinder bore
+            // Rounded rear transition tucked inside volute wall -> straight cylindrical stub
             hull() {
-                // Inside volute mouth (slightly flared cone opening into scroll)
-                translate([-1.5, -(r_peak - (r_peak - r_imp_max) * 0.45), port_z])
-                    rotate([0, 90, 0])
-                        cylinder(h = 0.2, d = bore_d * 1.25);
+                translate([-bore_d * 0.55, -(r_peak - bore_d * 0.25), port_z])
+                    sphere(d = d * 0.92, $fn = 36);
 
-                // Cylindrical port bore entry at housing wall
-                translate([1.5, y_port, port_z])
+                translate([0.5, y_port, port_z])
+                    rotate([0, 90, 0])
+                        cylinder(h = 0.2, d = d);
+            }
+            translate([0.4, y_port, port_z])
+                rotate([0, 90, 0])
+                    cylinder(h = export_port_stub - 0.4, d = d);
+        } else {
+            // Smooth conical funnel cutout inside the volute scroll connecting into the cylinder bore
+            hull() {
+                translate([-bore_d * 0.45, -(r_peak - (r_peak - r_imp_max) * 0.48), port_z])
+                    rotate([0, 90, 0])
+                        cylinder(h = 0.2, d = bore_d * 1.28);
+
+                translate([1.2, y_port, port_z])
                     rotate([0, 90, 0])
                         cylinder(h = 0.2, d = bore_d);
             }
-            // Cylindrical bore through the export port stub
-            translate([1.4, y_port, port_z])
+            // Straight cylindrical bore through the export port stub
+            translate([1.1, y_port, port_z])
                 rotate([0, 90, 0])
-                    cylinder(h = export_port_stub - 1.0, d = bore_d);
+                    cylinder(h = export_port_stub - 0.9, d = bore_d);
         }
     }
 }
 
-// 2) Smooth Curved Cylindrical Pipe connected to the Housing Export Port
+// 2) Smooth Curved Cylindrical Pipe connected directly to the Housing Export Port
 module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer) {
     yaw_end   = exit_angles[0];
     pitch_end = exit_angles[1];
     d = is_outer ? bore_d + 2 * wall_thickness : bore_d;
     port_z = (chamber_bot_z + chamber_top_z) / 2;
     r_peak = conductor_inner_r(start_angle_deg - 1.5);
-    y_port = -(r_peak + wall_thickness * 0.5 + bore_d * 0.35);
+    y_port = -(r_peak + wall_thickness - (bore_d + 2 * wall_thickness) / 2);
 
-    // Scale bend radius proportionally to total turn angle so sharp turns stay smooth
     turn_mag = max(abs(yaw_end), abs(pitch_end));
     arc_len  = max(6.0, pipe_bend_radius * (turn_mag / 45.0));
-    steps    = 20;
+    steps    = 22;
 
     rotate([0, 0, start_angle_deg + 90]) {
         translate([export_port_stub, y_port, port_z]) {
-            // Smooth constant-diameter circular-arc pipe sweep
             for (i = [0 : steps - 1]) {
                 s0 = i / steps;
                 s1 = (i + 1) / steps;
@@ -460,7 +463,6 @@ module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer) {
                 }
             }
 
-            // Straight cylindrical nozzle tip at the end of the curved pipe
             p_end = pipe_arc_pos(1.0, yaw_end, pitch_end, arc_len);
             translate(p_end) {
                 rotate([0, -pitch_end, -yaw_end]) {
@@ -511,30 +513,25 @@ module blower_housing() {
         }
 
         // --- Internal Cavities ---
-        // 1. Dynamic expanding volute inner air channel
         dynamic_conductor_ring(
             wall_add = 0,
             z_bot = chamber_bot_z,
             z_h = conductor_height
         );
 
-        // 2. Open upper impeller & shroud clearance space
         translate([0, 0, chamber_top_z - 0.5])
             cylinder(h = (impeller_top_z - chamber_top_z) + 0.5,
                      r1 = r_shroud_out + shroud_running_gap + shroud_thickness,
                      r2 = r_shroud_in + shroud_running_gap);
 
-        // 3. Top bellmouth intake bore with smooth entry flare
         translate([0, 0, impeller_top_z - 0.5])
             cylinder(h = intake_bell_h + 1.5,
                      d1 = shroud_eye_id + 2 * shroud_running_gap,
                      d2 = shroud_eye_id + 2 * shroud_running_gap + 3.5);
 
-        // 4. Motor bell clearance bore
         translate([0, 0, base_pedestal_h])
             cylinder(h = impeller_bot_z - base_pedestal_h - 0.6, d = motor_bell_od + 1.6);
 
-        // 5. Center C-clip relief & 4x M2 mount holes + cooling vents
         translate([0, 0, -0.5])
             cylinder(h = base_pedestal_h + 1.0, d = motor_center_hole_d);
 
@@ -551,11 +548,9 @@ module blower_housing() {
                 cylinder(h = base_pedestal_h + 1.0, d = 2.6);
         }
 
-        // 6. Wire routing slot
         translate([-wire_slot_w / 2, -(max_volute_r + 4), -0.5])
             cube([wire_slot_w, max_volute_r + 4, wire_slot_h + 0.5]);
 
-        // 7. Cylindrical export port funnel cutouts + curved pipe bores (inner)
         for (idx = [0 : len(small_outlet_angles) - 1]) {
             housing_export_port(small_outlet_angles[idx], small_outlet_id, is_outer = false);
             curved_outlet_pipe(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = false);
@@ -568,10 +563,63 @@ module blower_housing() {
 }
 
 // ==========================================
+// 2-Piece PETG Print Layout for Housing
+// Splits cleanly at chamber_top_z with a stepped interlocking alignment lip
+// so both halves print flat on the bed with zero internal supports!
+// ==========================================
+module housing_print_parts() {
+    max_r = r_imp_max + conductor_base_gap + conductor_expansion * 1.15 + wall_thickness + 40;
+
+    // 1. Bottom Volute Base (upright on pedestal/floor, open top for easy motor + impeller drop-in)
+    difference() {
+        blower_housing();
+        // Cut everything above chamber_top_z
+        translate([-max_r, -max_r, chamber_top_z])
+            cube([max_r * 2, max_r * 2, intake_top_z + 10]);
+        // Cut outer half of top rim to form male interlocking step lip
+        difference() {
+            translate([-max_r, -max_r, chamber_top_z - housing_split_lip])
+                cube([max_r * 2, max_r * 2, housing_split_lip + 0.2]);
+            dynamic_conductor_ring(
+                wall_add = wall_thickness * 0.5,
+                z_bot = chamber_top_z - housing_split_lip - 0.5,
+                z_h = housing_split_lip + 1.0
+            );
+        }
+    }
+
+    // 2. Top Shroud & Bellmouth Lid (flipped upside-down flat on build plate next to base)
+    translate([r_imp_max * 2 + 35, 0, intake_top_z])
+        rotate([180, 0, 0])
+            difference() {
+                blower_housing();
+                // Cut everything below chamber_top_z - housing_split_lip
+                translate([-max_r, -max_r, -10])
+                    cube([max_r * 2, max_r * 2, chamber_top_z - housing_split_lip + 10]);
+                // Cut inner half of skirt lip to mate cleanly over the base's male step
+                intersection() {
+                    translate([-max_r, -max_r, chamber_top_z - housing_split_lip - 0.2])
+                        cube([max_r * 2, max_r * 2, housing_split_lip + 0.2]);
+                    dynamic_conductor_ring(
+                        wall_add = wall_thickness * 0.5 + 0.15, // +0.15mm PETG slip fit tolerance
+                        z_bot = chamber_top_z - housing_split_lip - 0.5,
+                        z_h = housing_split_lip + 1.0
+                    );
+                }
+            }
+}
+
+// ==========================================
 // Assembly & Render Selection
 // ==========================================
 if (part_to_render == "impeller") {
     cyclone_impeller();
+} else if (part_to_render == "impeller_cutaway") {
+    difference() {
+        cyclone_impeller();
+        translate([-r_imp_max - 5, -r_imp_max - 5, -2])
+            cube([(r_imp_max + 5) * 2, r_imp_max + 5, impeller_height + 5]);
+    }
 } else if (part_to_render == "impeller_print") {
     impeller_rotor_core(shroud_inset = 0.35);
     translate([impeller_od + 12, 0, impeller_height + shroud_thickness * 0.5])
@@ -579,6 +627,14 @@ if (part_to_render == "impeller") {
             impeller_shroud_ring();
 } else if (part_to_render == "housing") {
     blower_housing();
+} else if (part_to_render == "housing_cutaway") {
+    difference() {
+        blower_housing();
+        translate([-85, -85, -5])
+            cube([170, 85, intake_top_z + 10]);
+    }
+} else if (part_to_render == "housing_print") {
+    housing_print_parts();
 } else if (part_to_render == "assembly") {
     blower_housing();
     color("Orange", 0.9)
@@ -592,7 +648,7 @@ if (part_to_render == "impeller") {
                 translate([0, 0, impeller_bot_z])
                     cyclone_impeller();
         }
-        translate([-60, -60, -5])
-            cube([120, 60, intake_top_z + 10]);
+        translate([-85, -85, -5])
+            cube([170, 85, intake_top_z + 10]);
     }
 }
