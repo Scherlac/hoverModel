@@ -13,7 +13,7 @@
 // --- Render Mode ---
 // Options: "cutaway", "assembly", "housing", "housing_cutaway", "housing_print",
 //          "impeller", "impeller_cutaway", "impeller_print"
-part_to_render = "housing_print";
+part_to_render = "impeller";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
 motor_bell_od = 20.8;         // P1604 outer bell diameter
@@ -48,15 +48,29 @@ impeller_od         = 66.0;   // Outer tip diameter of impeller (mm)
 impeller_disc_t     = 1.6;    // Bottom carrier backplate thickness (mm)
 
 num_blades   = 8;             // Number of 3D blades
-blade_t_root = 1.25;          // Blade thickness at hub (mm)
-blade_t_tip  = 1.05;          // Blade thickness at outer tip (mm)
 
-// --- Leading-Edge Rake & Blade Sweep Controls ---
-blade_hub_start_u           = 0.0;  // Where blade root starts down the hub slope (0.0 = top rim)
-blade_leading_edge_rake_deg = 28.0; // Direct angular slant between hub root and intake tip at leading edge!
-inducer_hub_offset_deg      = 6.0;  // Base azimuthal lean of the hub root itself (deg)
-exducer_sweep_deg           = 38.0; // Backward sweep at outer discharge rim (CCW rotation)
-blade_camber_deg            = 10.0; // Smooth mid-span curvature
+// --- Blade Geometry Controls ---
+blade_hub_start_u = 0.0;  // Where blade root starts down the hub slope (0.0 = top rim)
+
+// Angular displacement in degrees, indexed by [radial station][hub-to-shroud station].
+// Five rows span the blade from hub to outer rim; seven columns span its thickness.
+// Values are interpolated bilinearly between stations.
+blade_angle_matrix_deg = [
+    [  6.000,  10.667,  15.333,  20.000,  24.667,  29.333,  34.000 ],
+    [ -2.234,   0.134,   2.502,   4.870,   7.238,   9.606,  11.974 ],
+    [-13.101, -12.393, -11.685, -10.977, -10.269,  -9.561,  -8.853 ],
+    [-24.994, -25.075, -25.157, -25.239, -25.321, -25.403, -25.485 ],
+    [-38.000, -38.000, -38.000, -38.000, -38.000, -38.000, -38.000 ]
+];
+
+// Full blade thickness in millimetres at the same [radial][hub-to-shroud] stations.
+blade_thickness_matrix = [
+    [0.900, 0.876, 0.852, 0.828, 0.804, 0.780, 0.756],
+    [1.147, 1.117, 1.086, 1.056, 1.025, 0.994, 0.964],
+    [1.250, 1.217, 1.183, 1.150, 1.117, 1.083, 1.050],
+    [1.147, 1.117, 1.086, 1.056, 1.025, 0.994, 0.964],
+    [0.900, 0.876, 0.852, 0.828, 0.804, 0.780, 0.756]
+];
 inducer_hub_r_add           = -2.5; // Top hub cap margin outside motor bell cup
 compact_hub_boss_r          = 2.8;  // Compact top hub radius when motor bell stays below impeller backplate
 
@@ -212,6 +226,25 @@ function shroud_z_profile(u) =
 // ==========================================
 // True 3D Turbo-Style Blade Loft Generator
 // ==========================================
+function bilinear_matrix_value(matrix, row_u, col_u) =
+    let(
+        row_count = len(matrix),
+        col_count = len(matrix[0]),
+        row_pos = min(max(row_u, 0), 1) * (row_count - 1),
+        col_pos = min(max(col_u, 0), 1) * (col_count - 1),
+        row_0 = min(floor(row_pos), row_count - 2),
+        col_0 = min(floor(col_pos), col_count - 2),
+        row_frac = row_pos - row_0,
+        col_frac = col_pos - col_0,
+        v00 = matrix[row_0][col_0],
+        v01 = matrix[row_0][col_0 + 1],
+        v10 = matrix[row_0 + 1][col_0],
+        v11 = matrix[row_0 + 1][col_0 + 1],
+        top = v00 + (v01 - v00) * col_frac,
+        bottom = v10 + (v11 - v10) * col_frac
+    )
+    top + (bottom - top) * row_frac;
+
 function blade_point(v, w, side, shroud_inset = 0) =
     let(
         w_eff = (w == 0) ? -0.025 : w,
@@ -231,15 +264,8 @@ function blade_point(v, w, side, shroud_inset = 0) =
         r_base = r_h + (r_s - r_h) * w_eff,
         z_base = z_h + (z_s - z_h) * w_eff,
 
-        lead_angle    = inducer_hub_offset_deg + blade_leading_edge_rake_deg * w,
-        theta_inducer = lead_angle * pow(1 - v, 1.45),
-        theta_exducer = -exducer_sweep_deg * pow(v, 1.75),
-        theta_camber  = -blade_camber_deg * sin(v * 180) * (0.4 + 0.6 * w),
-
-        theta_total = theta_inducer + theta_exducer + theta_camber,
-
-        edge_taper = 0.72 + 0.28 * sin(v * 180),
-        thick = (blade_t_root + (blade_t_tip - blade_t_root) * w) * edge_taper,
+        theta_total = bilinear_matrix_value(blade_angle_matrix_deg, v, w),
+        thick = bilinear_matrix_value(blade_thickness_matrix, v, w),
         d_theta = (side * (thick / 2) / max(r_base, 1.0)) * (180 / PI),
 
         ang = theta_total + d_theta
