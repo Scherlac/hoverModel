@@ -13,7 +13,7 @@
 // --- Render Mode ---
 // Options: "cutaway", "assembly", "housing", "housing_cutaway", "housing_print",
 //          "impeller", "impeller_cutaway", "impeller_print"
-part_to_render = "impeller";
+part_to_render = "housing_print";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
 motor_bell_od = 20.8;         // P1604 outer bell diameter
@@ -140,10 +140,13 @@ wire_slot_h          = 2.5;
 technic_pitch = 8.0;          // Standard LEGO Technic grid pitch (mm)
 
 technic_pin_grid_coords = [
-    [ 5,  4],   // Top-Right lug    (+40.0 mm, +32.0 mm)
-    [-5,  4],   // Top-Left lug     (-40.0 mm, +32.0 mm)
-    [-5, -4],   // Bottom-Left lug  (-40.0 mm, -32.0 mm)
-    [ 5, -4]    // Bottom-Right lug (+40.0 mm, -32.0 mm)
+    [ -2,  5],   // Top-Right lug    (+40.0 mm, +32.0 mm)
+    [ 2,  5],   // Top-Right lug    (+40.0 mm, +32.0 mm)
+    [ 5,  7],   // Top-Right lug    (+40.0 mm, +32.0 mm)
+    [-5,  7],   // Top-Left lug     (-40.0 mm, +32.0 mm)
+    [-5, -3],   // Bottom-Left lug  (-40.0 mm, -32.0 mm)
+    [ 5, -3],    // Bottom-Right lug (+40.0 mm, -32.0 mm)
+    [ 0, -6]    // Bottom-Right lug (+40.0 mm, -32.0 mm)
 ];
 
 technic_bore_d  = 4.85;       // Technic pin bore diameter (PETG crisp snap fit)
@@ -153,16 +156,25 @@ technic_lug_od  = 9.6;        // Outer boss diameter around each Technic pin hol
 technic_lid_h   = 3.6;        // Sleek low-profile Technic lug height on top lid (mm)
 
 // --- Four Tangential Air Outlets & Weighted Curved Pipe Angles ---
-small_outlet_angles = [150, 30];   // 10:00 and 2:00
-large_outlet_angles = [240, 300];  // 19:00 (7:00) and 17:00 (5:00)
+// old configuration for outlet angles and exit angles
+// small_outlet_angles = [150, 30];   // 10:00 and 2:00
+// large_outlet_angles = [240, 300];  // 19:00 (7:00) and 17:00 (5:00)
 
-small_outlet_exit_angles = [
-    [70, -45],    // 10:00 small outlet: [horizontal, vertical]
-    [120, -45]    //  2:00 small outlet: [horizontal, vertical]
-];
-large_outlet_exit_angles = [
-    [60, -25],  //  7:00 large outlet: [horizontal, vertical]
-    [120, -25]  //  5:00 large outlet: [horizontal, vertical]
+// small_outlet_exit_angles = [
+//     [70, -90],    // 10:00 small outlet: [horizontal, vertical]
+//     [120, -90]    //  2:00 small outlet: [horizontal, vertical]
+// ];
+// large_outlet_exit_angles = [
+//     [60, -25],  //  7:00 large outlet: [horizontal, vertical]
+//     [120, -25]  //  5:00 large outlet: [horizontal, vertical]
+// ];
+
+// Four Tangential Air Outlets Configuration
+outlet_ports = [
+    [150, 15, 60, -35],   // 10:00 small outlet, 20% flow, [horizontal, vertical]
+    [30, 20, 150, -45],   //  2:00 small outlet, 20% flow, [horizontal, vertical]
+    [240, 35, 60, -5],   //  7:00 large outlet, 30% flow, [horizontal, vertical]
+    [300, 35, 120, -5]
 ];
 
 port_weight_M = 1.0;
@@ -209,8 +221,26 @@ chamber_top_z = chamber_bot_z + conductor_height;
 intake_top_z  = max(impeller_top_z + intake_bell_h, nose_cone_top_z + 2.0);
 port_center_z = (chamber_bot_z + chamber_top_z) / 2;
 
+function sort_ports_by_angle(ports) =
+    (len(ports) <= 1) ? ports :
+    let(
+        pivot = ports[0],
+        lesser = [for (i = [1 : len(ports) - 1]) if (ports[i][0] < pivot[0]) ports[i]],
+        greater_eq = [for (i = [1 : len(ports) - 1]) if (ports[i][0] >= pivot[0]) ports[i]]
+    )
+    concat(sort_ports_by_angle(lesser), [pivot], sort_ports_by_angle(greater_eq));
+
+sorted_outlet_ports = sort_ports_by_angle(outlet_ports);
+total_port_flow     = sorted_outlet_ports[0][1] + sorted_outlet_ports[1][1] + sorted_outlet_ports[2][1] + sorted_outlet_ports[3][1];
+mean_port_flow      = total_port_flow / len(sorted_outlet_ports);
+max_port_flow       = max([for (p = sorted_outlet_ports) p[1]]);
+max_sector_scale    = max_port_flow / mean_port_flow;
+
+function port_bore_d(flow_pct) =
+    (flow_pct <= 25) ? small_outlet_id : large_outlet_id;
+
 min_volute_inner_r  = r_imp_max + conductor_base_gap;
-max_volute_inner_r  = r_imp_max + conductor_base_gap + conductor_expansion * 1.15;
+max_volute_inner_r  = r_imp_max + conductor_base_gap + conductor_expansion * max_sector_scale;
 max_housing_outer_r = max_volute_inner_r + wall_thickness;
 
 lip_step_r         = wall_thickness * 0.45;
@@ -532,24 +562,25 @@ module cyclone_impeller() {
 // Module 2: Smooth Dynamic Volute Conductor + Clean Vertical Step Lip
 // ==========================================
 function sector_scale(idx) =
-    (idx == 0) ? 0.72 :
-    (idx == 1) ? 0.72 :
-    (idx == 2) ? 1.15 :
-                 1.15;
+    sorted_outlet_ports[idx][1] / mean_port_flow;
 
-function smooth_sector_val(u, s_prev, s_curr, blend_frac) =
+function port_reduction_frac(idx) =
+    min(1.0, (sorted_outlet_ports[idx][1] / max_port_flow) * 0.85);
+
+function smooth_sector_val(u, s_prev, s_curr, red_prev, blend_frac) =
+    let(s_after = s_prev * (1 - red_prev))
     (u < blend_frac)
         ? let(t = 0.5 * (1 - cos(180 * (u / blend_frac))))
-          s_prev * (1 - t)
+          s_prev + (s_after - s_prev) * t
         : let(u_exp = (u - blend_frac) / (1 - blend_frac))
-          s_curr * pow(u_exp, 0.85);
+          s_after + (s_curr - s_after) * pow(u_exp, 0.85);
 
 function conductor_inner_r(ang_deg) =
     let(
-        t0 = 31.0,
-        t1 = 151.0,
-        t2 = 241.0,
-        t3 = 301.0,
+        t0 = sorted_outlet_ports[0][0],
+        t1 = sorted_outlet_ports[1][0],
+        t2 = sorted_outlet_ports[2][0],
+        t3 = sorted_outlet_ports[3][0],
         a  = (ang_deg % 360 + 360) % 360,
 
         sec = (a >= t3 || a < t0) ? 0 :
@@ -566,7 +597,7 @@ function conductor_inner_r(ang_deg) =
 
         prev_sec = (sec + 3) % 4,
         blend_f = min(0.35, tongue_blend_deg / span),
-        exp_val = smooth_sector_val(prog, sector_scale(prev_sec), sector_scale(sec), blend_f)
+        exp_val = smooth_sector_val(prog, sector_scale(prev_sec), sector_scale(sec), port_reduction_frac(prev_sec), blend_f)
     )
     r_imp_max + conductor_base_gap + conductor_expansion * exp_val;
 
@@ -699,7 +730,7 @@ module technic_lug_bores(z_bot, z_top) {
 module housing_top_lid_flat() {
     steps = 24;
     gap = shroud_running_gap + eff_shroud_t + wall_thickness;
-    max_outer_r = r_imp_max + conductor_base_gap + conductor_expansion * 1.15 + wall_thickness + 15.0;
+    max_outer_r = r_imp_max + conductor_base_gap + conductor_expansion * max_sector_scale + wall_thickness + 15.0;
     r_eye = r_shroud_in + shroud_running_gap + wall_thickness;
 
     pts = concat(
@@ -919,7 +950,7 @@ module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer) {
 // ==========================================
 module blower_housing_base(include_outer_lip = true) {
     half_sq = motor_mount_sq / 2;
-    max_volute_r = r_imp_max + conductor_base_gap + conductor_expansion * 1.15;
+    max_volute_r = r_imp_max + conductor_base_gap + conductor_expansion * max_sector_scale;
     top_z = include_outer_lip ? (chamber_top_z + housing_split_lip) : chamber_top_z;
 
     difference(convexity = 10) {
@@ -937,13 +968,9 @@ module blower_housing_base(include_outer_lip = true) {
                 inner_anchor_add = wall_thickness - 1.2
             );
 
-            for (idx = [0 : len(small_outlet_angles) - 1]) {
-                housing_export_port(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = true);
-                curved_outlet_pipe(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = true);
-            }
-            for (idx = [0 : len(large_outlet_angles) - 1]) {
-                housing_export_port(large_outlet_angles[idx], large_outlet_exit_angles[idx], large_outlet_id, is_outer = true);
-                curved_outlet_pipe(large_outlet_angles[idx], large_outlet_exit_angles[idx], large_outlet_id, is_outer = true);
+            for (p = outlet_ports) {
+                housing_export_port(p[0], [p[2], p[3]], port_bore_d(p[1]), is_outer = true);
+                curved_outlet_pipe(p[0], [p[2], p[3]], port_bore_d(p[1]), is_outer = true);
             }
         }
 
@@ -986,13 +1013,9 @@ module blower_housing_base(include_outer_lip = true) {
             cube([wire_slot_w, max_volute_r + 4, wire_slot_h + 0.5]);
 
         // Outlet bores
-        for (idx = [0 : len(small_outlet_angles) - 1]) {
-            housing_export_port(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = false);
-            curved_outlet_pipe(small_outlet_angles[idx], small_outlet_exit_angles[idx], small_outlet_id, is_outer = false);
-        }
-        for (idx = [0 : len(large_outlet_angles) - 1]) {
-            housing_export_port(large_outlet_angles[idx], large_outlet_exit_angles[idx], large_outlet_id, is_outer = false);
-            curved_outlet_pipe(large_outlet_angles[idx], large_outlet_exit_angles[idx], large_outlet_id, is_outer = false);
+        for (p = outlet_ports) {
+            housing_export_port(p[0], [p[2], p[3]], port_bore_d(p[1]), is_outer = false);
+            curved_outlet_pipe(p[0], [p[2], p[3]], port_bore_d(p[1]), is_outer = false);
         }
     }
 }
