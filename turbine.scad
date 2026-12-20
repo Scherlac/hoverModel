@@ -13,7 +13,7 @@
 // --- Render Mode ---
 // Options: "cutaway", "assembly", "housing", "housing_cutaway", "housing_print",
 //          "impeller", "impeller_cutaway", "impeller_print"
-part_to_render = "impeller_print";
+part_to_render = "housing_print";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
 motor_bell_od = 20.8;         // P1604 outer bell diameter
@@ -173,18 +173,19 @@ technic_lid_h   = 3.6;        // Sleek low-profile Technic lug height on top lid
 //     [120, -25]  //  5:00 large outlet: [horizontal, vertical]
 // ];
 
-// Four Tangential Air Outlets Configuration
+// Four Tangential Air Outlets Configuration: [angle_deg, flow_pct, horiz_yaw_deg, vert_pitch_deg, optional_stub_len]
 outlet_ports = [
-    [150, 15, 60, -35],   // 10:00 small outlet, 20% flow, [horizontal, vertical]
-    [30, 20, 150, -45],   //  2:00 small outlet, 20% flow, [horizontal, vertical]
-    [240, 35, 60, -5],   //  7:00 large outlet, 30% flow, [horizontal, vertical]
-    [300, 35, 120, -5]
+    [150, 15,  57.5, -90,  9.50],   // 10:00 small outlet -> left ski intake (-56, +12)
+    [ 30, 20, 175.0, -90, 10.00],   //  2:00 small outlet -> right ski intake (+56, +12)
+    [240, 35, 60, -5],   //  7:00 large outlet, 35% flow, [horizontal, vertical]
+    [300, 35, 120, -5]   //  5:00 large outlet, 35% flow, [horizontal, vertical]
 ];
 
 port_weight_M = 1.0;
 port_weight_N = 2.2;
 
 small_outlet_id     = 6.5;
+small_outlet_od     = 8.5;    // 8.5mm OD to fit silicone tubing (1.0mm pipe wall)
 large_outlet_id     = 9.5;
 export_port_stub    = 4.5;    // Length of straight cylindrical outlet port on housing wall (mm)
 pipe_bend_radius    = 11.0;   // Centerline bend radius of the curved pipe (mm)
@@ -242,6 +243,9 @@ max_sector_scale    = max_port_flow / mean_port_flow;
 
 function port_bore_d(flow_pct) =
     (flow_pct <= 25) ? small_outlet_id : large_outlet_id;
+
+function port_outer_d(flow_pct, bore_d) =
+    (flow_pct <= 25) ? small_outlet_od : bore_d + 2 * wall_thickness;
 
 min_volute_inner_r  = r_imp_max + conductor_base_gap;
 max_volute_inner_r  = r_imp_max + conductor_base_gap + conductor_expansion * max_sector_scale;
@@ -424,7 +428,7 @@ module impeller_nose_cone_solid() {
                 //     / (nose_cone_flat_start_t - nose_cone_chamfer_start_t),
                 // r_chamfer = chamfer_start_r
                 //     + (nose_cone_flat_radius - chamfer_start_r) * chamfer_t,
-                r = r_body,
+                r = r_body
                 // (t < nose_cone_chamfer_start_t)
                 //     ? r_body
                 //     : (t < nose_cone_flat_start_t)
@@ -886,11 +890,11 @@ module fast_swept_pipe(diam, yaw_end, pitch_end, arc_len, straight_len, steps = 
     );
 }
 
-module housing_export_port(start_angle_deg, exit_angles, bore_d, is_outer, stub_len = export_port_stub) {
+module housing_export_port(start_angle_deg, exit_angles, bore_d, is_outer, stub_len = export_port_stub, outer_d = -1) {
     target_yaw = exit_angles[0];
     port_yaw   = calc_port_yaw(target_yaw);
 
-    d = is_outer ? bore_d + 2 * wall_thickness : bore_d;
+    d = is_outer ? ((outer_d > 0) ? outer_d : bore_d + 2 * wall_thickness) : bore_d;
     r_peak = conductor_inner_r(start_angle_deg - 1.5);
     y_pivot = -(r_peak - bore_d * 0.28);
 
@@ -919,13 +923,13 @@ module housing_export_port(start_angle_deg, exit_angles, bore_d, is_outer, stub_
     }
 }
 
-module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer, stub_len = export_port_stub) {
+module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer, stub_len = export_port_stub, outer_d = -1) {
     target_yaw   = exit_angles[0];
     target_pitch = exit_angles[1];
     port_yaw     = calc_port_yaw(target_yaw);
     rem_yaw      = target_yaw - port_yaw;
 
-    d = is_outer ? bore_d + 2 * wall_thickness : bore_d;
+    d = is_outer ? ((outer_d > 0) ? outer_d : bore_d + 2 * wall_thickness) : bore_d;
     r_peak = conductor_inner_r(start_angle_deg - 1.5);
     y_pivot = -(r_peak - bore_d * 0.28);
 
@@ -960,25 +964,32 @@ module blower_housing_base(include_outer_lip = true) {
     top_z = include_outer_lip ? (chamber_top_z + housing_split_lip) : chamber_top_z;
 
     difference(convexity = 10) {
-        union() {
-            dynamic_conductor_ring(
-                wall_add = wall_thickness,
-                z_bot = 0,
-                z_h = top_z
-            );
+        intersection() {
+            union() {
+                dynamic_conductor_ring(
+                    wall_add = wall_thickness,
+                    z_bot = 0,
+                    z_h = top_z
+                );
 
-            technic_lug_outer(
-                z_bot = 0,
-                z_top = chamber_top_z,
-                rad_grow = 0,
-                inner_anchor_add = wall_thickness - 1.2
-            );
+                technic_lug_outer(
+                    z_bot = 0,
+                    z_top = chamber_top_z,
+                    rad_grow = 0,
+                    inner_anchor_add = wall_thickness - 1.2
+                );
 
-            for (p = outlet_ports) {
-                stub_l = (len(p) > 4) ? p[4] : export_port_stub;
-                housing_export_port(p[0], [p[2], p[3]], port_bore_d(p[1]), is_outer = true, stub_len = stub_l);
-                curved_outlet_pipe(p[0], [p[2], p[3]], port_bore_d(p[1]), is_outer = true, stub_len = stub_l);
+                for (p = outlet_ports) {
+                    stub_l = (len(p) > 4) ? p[4] : export_port_stub;
+                    b_d = port_bore_d(p[1]);
+                    o_d = port_outer_d(p[1], b_d);
+                    housing_export_port(p[0], [p[2], p[3]], b_d, is_outer = true, stub_len = stub_l, outer_d = o_d);
+                    curved_outlet_pipe(p[0], [p[2], p[3]], b_d, is_outer = true, stub_len = stub_l, outer_d = o_d);
+                }
             }
+            // Cut connecting pipes flush at housing bottom (z = 0) for flat-bed 3D printing
+            translate([-250, -250, 0])
+                cube([500, 500, top_z + 50]);
         }
 
         filleted_volute_cavity(include_outer_lip = include_outer_lip);
@@ -1022,8 +1033,10 @@ module blower_housing_base(include_outer_lip = true) {
         // Outlet bores
         for (p = outlet_ports) {
             stub_l = (len(p) > 4) ? p[4] : export_port_stub;
-            housing_export_port(p[0], [p[2], p[3]], port_bore_d(p[1]), is_outer = false, stub_len = stub_l);
-            curved_outlet_pipe(p[0], [p[2], p[3]], port_bore_d(p[1]), is_outer = false, stub_len = stub_l);
+            b_d = port_bore_d(p[1]);
+            o_d = port_outer_d(p[1], b_d);
+            housing_export_port(p[0], [p[2], p[3]], b_d, is_outer = false, stub_len = stub_l, outer_d = o_d);
+            curved_outlet_pipe(p[0], [p[2], p[3]], b_d, is_outer = false, stub_len = stub_l, outer_d = o_d);
         }
     }
 }

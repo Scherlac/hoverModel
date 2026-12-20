@@ -36,9 +36,13 @@ end_taper_ratio = 0.45; // End size multiplier relative to center (0.45 = 45%)
 
 // --- Manifold & Centered Orthogonal Intake ---
 wall_thickness = 0.92; // Minimum wall thickness around internal channels (mm)
-intake_height = 12.0; // Total height of vertical intake above main spine top (mm)
+intake_height = 8.5; // Total height of vertical intake above main spine top (mm)
 intake_transition_h = 3.5; // Height of smooth circular-to-narrow funnel transition (mm)
-intake_socket_id = 11.20; // Slip-fit female socket ID for turbine 10.90 mm OD nozzle (mm)
+match_turbine_pipe = true; // Match turbine small outlet ID/OD for silicone tubing sleeve
+intake_pipe_id = 6.5; // Matched inner diameter (mm)
+intake_pipe_od = 8.5; // Matched outer diameter for 8.5mm silicone pipe (mm)
+enable_intake_socket = false; // Disabled when connecting via external silicone tubing
+intake_socket_id = 11.20; // Slip-fit female socket ID (used only if enable_intake_socket = true)
 intake_socket_depth = 5.5; // Depth of slip-fit nozzle socket at top of intake (mm)
 intake_socket_chamfer = 1.0; // Top lead-in chamfer height for nozzle insertion (mm)
 intake_socket_wall = 1.4; // Outer wall thickness around the slip-fit socket (mm)
@@ -52,6 +56,7 @@ enable_lego_mounts = true; // Toggle the two 5-hole LEGO Technic mounts
 lego_orient_along_x = true; // true = across X-width (perpendicular to spine), false = along Y
 lego_holes = 5; // 5-length LEGO Technic beam (4 * 8mm = 32mm hole span)
 lego_height = 9.6; // 9.6mm (1 LEGO brick height) ensures full pin depth above ribs
+lego_z_offset = 3.9; // +0.5 LEGO Technic Z-offset (7.8mm / 2 = 3.9mm) for 1.0 LEGO (7.8mm) spacer fit
 lego_bay_index = 1; // Places mounts in the clear bay between rows 3 & 4 from each end
 lego_offset_x = 0.0; // X offset from plate center (used when lego_orient_along_x = true)
 lego_hole_tolerance = 0.15; // PLA fit tolerance for 4.8mm Technic pins (mm)
@@ -67,11 +72,12 @@ total_holes = hole_rows * hole_cols;
 single_hole_area = PI * pow(hole_diameter / 2, 2);
 total_hole_area = total_holes * single_hole_area;
 
-// 1. Centered Circular Vertical Intake ID (handles 100% of total hole flow)
+// 1. Centered Circular Vertical Intake ID/OD
 raw_intake_id = 2 * sqrt(total_hole_area / PI);
 max_allowed_id = min(plate_width_x, plate_length_y) - (2 * wall_thickness);
-intake_id = diameter_scale_factor * (use_optimal_pipe ? min(raw_intake_id, max_allowed_id) : manual_pipe_id);
-intake_od = intake_id + (2 * wall_thickness);
+auto_intake_id = diameter_scale_factor * (use_optimal_pipe ? min(raw_intake_id, max_allowed_id) : manual_pipe_id);
+intake_id = match_turbine_pipe ? intake_pipe_id : auto_intake_id;
+intake_od = match_turbine_pipe ? intake_pipe_od : (intake_id + 2 * wall_thickness);
 
 // 2. Main Longitudinal Spine (runs along Y-axis, feeds half_rows on each side of center)
 spine_eq_center = diameter_scale_factor * (
@@ -171,14 +177,15 @@ module lego_technic_outer(cx, cy, holes, h, along_x) {
   pitch = 8.0;
   beam_w = 7.8;
   span = (holes - 1) * pitch;
+  total_h = h + lego_z_offset;
 
   translate([cx, cy, plate_thickness - 0.1]) {
     rotate([0, 0, along_x ? 0 : 90]) {
       translate([-span / 2, 0, 0]) {
         hull() {
-          cylinder(h=h + 0.1, d=beam_w);
+          cylinder(h=total_h + 0.1, d=beam_w);
           translate([span, 0, 0])
-            cylinder(h=h + 0.1, d=beam_w);
+            cylinder(h=total_h + 0.1, d=beam_w);
         }
       }
     }
@@ -191,6 +198,7 @@ module lego_technic_holes(cx, cy, holes, h, tol, along_x) {
   cbore_d = 6.2 + tol;
   cbore_depth = 0.85;
   span = (holes - 1) * pitch;
+  total_h = h + lego_z_offset;
 
   difference() {
     translate([cx, cy, plate_thickness]) {
@@ -198,9 +206,9 @@ module lego_technic_holes(cx, cy, holes, h, tol, along_x) {
         translate([-span / 2, 0, 0]) {
           for (i = [0:holes - 1]) {
             translate([i * pitch, 0, 0]) {
-              translate([0, 0, 0.3])
+              translate([0, 0, lego_z_offset + 0.3])
                 cylinder(h=h, d=pin_d);
-              translate([0, 0, h - cbore_depth])
+              translate([0, 0, total_h - cbore_depth])
                 cylinder(h=cbore_depth + 0.5, d=cbore_d);
             }
           }
@@ -284,7 +292,7 @@ module intake_assembly(is_outer) {
   mid_x = plate_width_x / 2;
   mid_y = plate_length_y / 2;
   w_off = is_outer ? 2 * wall_thickness : 0;
-  d_top = intake_id + w_off;
+  d_top = is_outer ? intake_od : intake_id;
   d_socket = is_outer ? (intake_socket_id + 2 * intake_socket_wall) : intake_socket_id;
   w_bot = spine_w_center + w_off;
   l_bot = max(spine_w_center, intake_id * 1.15) + w_off;
@@ -301,23 +309,28 @@ module intake_assembly(is_outer) {
       translate([mid_x, mid_y, funnel_top_z])
         cylinder(h=0.2, d=d_top);
     }
-    translate([mid_x, mid_y, funnel_top_z])
-      cylinder(h=max(0.5, socket_taper_z - funnel_top_z + 0.1), d=d_top);
-    hull() {
-      translate([mid_x, mid_y, socket_taper_z])
-        cylinder(h=0.2, d=d_top);
+    if (enable_intake_socket) {
+      translate([mid_x, mid_y, funnel_top_z])
+        cylinder(h=max(0.5, socket_taper_z - funnel_top_z + 0.1), d=d_top);
+      hull() {
+        translate([mid_x, mid_y, socket_taper_z])
+          cylinder(h=0.2, d=d_top);
+        translate([mid_x, mid_y, socket_bot_z])
+          cylinder(h=0.2, d=d_socket);
+      }
       translate([mid_x, mid_y, socket_bot_z])
-        cylinder(h=0.2, d=d_socket);
-    }
-    translate([mid_x, mid_y, socket_bot_z])
-      cylinder(h=max(0.5, pipe_top_z - socket_bot_z + (is_outer ? 0 : 1.0)), d=d_socket);
-    if (!is_outer && intake_socket_chamfer > 0) {
-      translate([mid_x, mid_y, pipe_top_z - intake_socket_chamfer])
-        cylinder(
-          h=intake_socket_chamfer + 0.05,
-          d1=intake_socket_id,
-          d2=intake_socket_id + 2 * (intake_socket_chamfer + 0.05)
-        );
+        cylinder(h=max(0.5, pipe_top_z - socket_bot_z + (is_outer ? 0 : 1.0)), d=d_socket);
+      if (!is_outer && intake_socket_chamfer > 0) {
+        translate([mid_x, mid_y, pipe_top_z - intake_socket_chamfer])
+          cylinder(
+            h=intake_socket_chamfer + 0.05,
+            d1=intake_socket_id,
+            d2=intake_socket_id + 2 * (intake_socket_chamfer + 0.05)
+          );
+      }
+    } else {
+      translate([mid_x, mid_y, funnel_top_z])
+        cylinder(h=max(0.5, pipe_top_z - funnel_top_z + (is_outer ? 0 : 1.0)), d=d_top);
     }
   }
 }

@@ -79,6 +79,7 @@ def load_turbine_params(path: Path) -> dict:
         "conductor_height": _read_scalar(text, "conductor_height"),
         "wall_thickness": _read_scalar(text, "wall_thickness"),
         "small_outlet_id": _read_scalar(text, "small_outlet_id"),
+        "small_outlet_od": _read_scalar(text, "small_outlet_od"),
         "large_outlet_id": _read_scalar(text, "large_outlet_id"),
         "export_port_stub": _read_scalar(text, "export_port_stub"),
         "pipe_bend_radius": _read_scalar(text, "pipe_bend_radius"),
@@ -105,19 +106,16 @@ def load_ski_params(path: Path) -> dict:
     channel_aspect_ratio = _read_scalar(text, "channel_aspect_ratio")
     diameter_scale_factor = _read_scalar(text, "diameter_scale_factor")
     intake_height = _read_scalar(text, "intake_height")
-    intake_socket_id = _read_scalar(text, "intake_socket_id")
-    intake_socket_depth = _read_scalar(text, "intake_socket_depth")
+    intake_pipe_id = _read_scalar(text, "intake_pipe_id")
+    intake_pipe_od = _read_scalar(text, "intake_pipe_od")
     lego_holes = int(_read_scalar(text, "lego_holes"))
     lego_height = _read_scalar(text, "lego_height")
+    lego_z_offset = _read_scalar(text, "lego_z_offset")
     lego_bay_index = int(_read_scalar(text, "lego_bay_index"))
     lego_offset_x = _read_scalar(text, "lego_offset_x")
 
     total_holes = hole_rows * hole_cols
-    single_area = math.pi * (hole_d / 2.0) ** 2
-    raw_intake_id = 2.0 * math.sqrt((total_holes * single_area) / math.pi)
-    max_allowed_id = min(plate_width_x, plate_length_y) - 2.0 * wall_thickness
-    intake_id = diameter_scale_factor * min(raw_intake_id, max_allowed_id)
-
+    single_area = Math_pi = math.pi * (hole_d / 2.0) ** 2
     spine_eq_center = diameter_scale_factor * 2.0 * math.sqrt(((total_holes / 2.0) * single_area) / math.pi)
     spine_h_center = spine_eq_center * math.sqrt(channel_aspect_ratio)
     spine_top_outer_z = plate_thickness + 0.15 + spine_h_center + wall_thickness
@@ -139,10 +137,10 @@ def load_ski_params(path: Path) -> dict:
         "lego_y_span": lego_y_back - lego_y_front,
         "lego_holes": lego_holes,
         "lego_offset_x": lego_offset_x,
-        "lego_top_z": plate_thickness + lego_height,
-        "intake_id": intake_id,
-        "intake_socket_id": intake_socket_id,
-        "intake_socket_depth": intake_socket_depth,
+        "lego_top_z": plate_thickness + lego_height + lego_z_offset,
+        "lego_z_offset": lego_z_offset,
+        "intake_id": intake_pipe_id,
+        "intake_od": intake_pipe_od,
         "intake_top_z": intake_top_z,
     }
 
@@ -260,11 +258,16 @@ def main() -> None:
     print(f"Technic Y span: turbine={lug_y_span:.2f} mm, ski={sp['lego_y_span']:.2f} mm")
     print(f"Ski intake targets (innermost hole): right={right_intake_xy}, left={left_intake_xy}")
 
-    nozzle_od = tp["small_outlet_id"] + 2.0 * tp["wall_thickness"]
-    clearance = sp["intake_socket_id"] - nozzle_od
     print(
-        f"Socket fit: nozzle OD={nozzle_od:.2f} mm -> ski socket ID={sp['intake_socket_id']:.2f} mm "
-        f"(diametral clearance={clearance:.2f} mm, depth={sp['intake_socket_depth']:.2f} mm)"
+        f"Pipe match (silicone sleeve): turbine ID/OD={tp['small_outlet_id']:.2f}/{tp['small_outlet_od']:.2f} mm, "
+        f"ski ID/OD={sp['intake_id']:.2f}/{sp['intake_od']:.2f} mm"
+    )
+    turbine_bot_z_on_1lego_spacer = sp["lego_top_z"] + 7.8
+    pipe_gap_z = turbine_bot_z_on_1lego_spacer - sp["intake_top_z"]
+    print(
+        f"Vertical gap (with 1.0 LEGO=7.8mm spacer above {sp['lego_top_z']:.2f}mm ski mount): "
+        f"turbine_bot_z={turbine_bot_z_on_1lego_spacer:.2f} mm, ski_intake_top_z={sp['intake_top_z']:.2f} mm, "
+        f"gap={pipe_gap_z:.2f} mm"
     )
 
     for port in tp["outlet_ports"]:
