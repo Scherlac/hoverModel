@@ -13,10 +13,10 @@
 // --- Render Mode ---
 // Options: "cutaway", "assembly", "housing", "housing_cutaway", "housing_print",
 //          "impeller", "impeller_cutaway", "impeller_print"
-part_to_render = "housing_print";
+part_to_render = "impeller_print";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
-motor_bell_od = 20.08;         // P1604 outer bell diameter
+motor_bell_od = 20.8;         // P1604 outer bell diameter
 motor_height = 12.6;          // P1604 body height (base to prop seat)
 motor_mount_diag = 9.0;       // 9.0 mm diagonal mounting hole spacing (4x M2 bolt circle)
 motor_screw_d = 2.2;          // M2 clearance hole diameter
@@ -25,7 +25,7 @@ motor_center_hole_d = 5.4;    // Center C-clip / bearing relief hole
 motor_shaft_d = 1.60;         // 1.5mm T-mount center shaft hole (PETG tolerance)
 motor_shaft_chamfer = 3.0;   // Bottom lead-in chamfer on motor shaft hole for clean printing & alignment (mm)
 motor_tmount_pitch = 5.0;     // 5.0mm M2 T-mount screw spacing on impeller hub
-motor_radial_gap = 0.04;       // Radial air gap between motor bell and impeller cup
+motor_radial_gap = 0.12;       // Radial air gap between motor bell and impeller cup
 
 // --- Independent Motor Vertical Position & Impeller Height ---
 motor_mount_z   = 2.6;        // Z height where motor base sits in housing base (mm)
@@ -40,7 +40,7 @@ hub_screw_cbore_depth = hub_cap_t - 6+ motor_mount_z;  // Counterbore depth from
 // --- Angled Motor Cooling Ventilation Channels (Blue Arrow) ---
 vent_hole_d     = 2;        // Diameter of each angled cooling channel (mm)
 vent_start_r    = 10.0;        // Radial start position inside the motor bell cup ceiling (mm)
-vent_angle_deg  = 60.0;       // Outward & upward tilt angle from vertical (exits on curved hub wall!)
+vent_angle_deg  = 50.0;       // Outward & upward tilt angle from vertical (exits on curved hub wall!)
 vent_h_angle_deg  = -30.0;       // Outward & upward tilt angle from vertical (exits on curved hub wall!)
 vent_angle_offset = 15.0;
 
@@ -108,13 +108,13 @@ compact_hub_boss_r          = 2.8;  // Compact top hub radius when motor bell st
 
 // --- Integrated Aerodynamic Impeller Nose Cone ---
 use_nose_cone    = true;      // true = merges aerodynamic spinner nose cone directly into the impeller
-nose_cone_height = 2.2;       // Height of the integrated nose cone above `hub_height` (mm)
+nose_cone_height = 3.2;       // Height of the integrated nose cone above `hub_height` (mm)
 
 nose_cone_tip_r  = 1.6;       // Rounded aerodynamic tip radius (mm)
 nose_cone_chamfer_start_t = 0.35; // Start of the blunt-top outer chamfer
 nose_cone_flat_start_t    = 0.85; // End of the outer chamfer and start of the cylindrical rim
-nose_cone_flat_radius     = 5.7;  // Outer radius of the cylindrical-style flat top (mm)
-nose_cone_inner_d         = motor_tmount_pitch + hub_screw_cbore_d + 0.2; // Central cutout enclosing all 4x M2 counterbores (mm)
+nose_cone_flat_radius     = 1.7;  // Outer radius of the cylindrical-style flat top (mm)
+nose_cone_inner_d         = motor_tmount_pitch + hub_screw_cbore_d+0.2; // Central cutout enclosing all 4x M2 counterbores (mm)
 nose_cone_inner_chamfer_h = 0.6;  // 45-deg inner chamfer height at the top of the nose cone cutout (mm)
 
 shroud_eye_id       = 46.0;   // Intake eye inner diameter at top of impeller (mm)
@@ -420,15 +420,16 @@ module impeller_nose_cone_solid() {
                 r_body = r_hub_top * pow(1 - pow(t, 1.55), 0.72),
                 chamfer_start_r = r_hub_top
                     * pow(1 - pow(nose_cone_chamfer_start_t, 1.55), 0.72),
-                chamfer_t = (t - nose_cone_chamfer_start_t)
-                    / (nose_cone_flat_start_t - nose_cone_chamfer_start_t),
-                r_chamfer = chamfer_start_r
-                    + (nose_cone_flat_radius - chamfer_start_r) * chamfer_t,
-                r = (t < nose_cone_chamfer_start_t)
-                    ? r_body
-                    : (t < nose_cone_flat_start_t)
-                        ? r_chamfer
-                        : nose_cone_flat_radius
+                // chamfer_t = (t - nose_cone_chamfer_start_t)
+                //     / (nose_cone_flat_start_t - nose_cone_chamfer_start_t),
+                // r_chamfer = chamfer_start_r
+                //     + (nose_cone_flat_radius - chamfer_start_r) * chamfer_t,
+                r = r_body,
+                // (t < nose_cone_chamfer_start_t)
+                //     ? r_body
+                //     : (t < nose_cone_flat_start_t)
+                //         ? r_chamfer
+                //         : nose_cone_flat_radius
             )
             [r, z]
         ],
@@ -516,26 +517,27 @@ module impeller_rotor_core(shroud_inset = 0) {
             sy = (motor_tmount_pitch / 2) * sin(ang);
 
             translate([sx, sy, -0.5])
-                cylinder(h = total_rotor_h + 2.0, d = motor_screw_d, $fn = 36);
+                cylinder(h = total_rotor_h - 6.0, d = motor_screw_d, $fn = 36);
 
-            if (!use_nose_cone) {
-                translate([sx, sy, hub_height - hub_screw_cbore_depth])
-                    cylinder(h = hub_screw_cbore_depth + 1.0, d = hub_screw_cbore_d, $fn = 36);
-            }
+            translate([sx, sy, hub_height - hub_screw_cbore_depth])
+                cylinder(h = hub_screw_cbore_depth - 4.0, d = hub_screw_cbore_d, $fn = 36);
         }
 
         if (use_nose_cone) {
-            translate([0, 0, hub_height - hub_screw_cbore_depth])
-                cylinder(h = hub_screw_cbore_depth + nose_cone_height + 1.0, d = nose_cone_inner_d, $fn = 72);
+            translate([0, 0, hub_height - hub_screw_cbore_depth+3])
+                cylinder(h = hub_screw_cbore_depth + nose_cone_height - 2,
+                 d1 = nose_cone_inner_d-1,
+                 d2 = nose_cone_inner_d-4,
+                  $fn = 72);
 
             if (nose_cone_inner_chamfer_h > 0) {
-                translate([0, 0, total_rotor_h - nose_cone_inner_chamfer_h])
-                    cylinder(
-                        h = nose_cone_inner_chamfer_h + 0.05,
-                        d1 = nose_cone_inner_d,
-                        d2 = nose_cone_inner_d + 2 * (nose_cone_inner_chamfer_h + 0.05),
-                        $fn = 72
-                    );
+                translate([0, 0, hub_height + nose_cone_height-1.2])
+                    union() {
+                        cylinder(h = 2,
+                        d1 = nose_cone_inner_d-4,
+                        d2 = nose_cone_inner_d+4,
+                        $fn = 72);
+                    }
             }
         }
 
@@ -543,7 +545,7 @@ module impeller_rotor_core(shroud_inset = 0) {
         if (cup_cavity_h > 0.5) {
             for (b = [0 : num_blades - 1]) {
                 rotate([0, 0, (b + 0.5) * (360 / num_blades)+vent_angle_offset])
-                    translate([vent_start_r, 0, cup_cavity_h - 2.2])
+                    translate([vent_start_r-1.6, 0, cup_cavity_h-1.6])
                         rotate([0, vent_angle_deg, vent_h_angle_deg])
                             cylinder(h = 10.0, d = vent_hole_d, $fn = 36);
             }
