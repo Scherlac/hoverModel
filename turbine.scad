@@ -886,7 +886,7 @@ module fast_swept_pipe(diam, yaw_end, pitch_end, arc_len, straight_len, steps = 
     );
 }
 
-module housing_export_port(start_angle_deg, exit_angles, bore_d, is_outer) {
+module housing_export_port(start_angle_deg, exit_angles, bore_d, is_outer, stub_len = export_port_stub) {
     target_yaw = exit_angles[0];
     port_yaw   = calc_port_yaw(target_yaw);
 
@@ -900,7 +900,7 @@ module housing_export_port(start_angle_deg, exit_angles, bore_d, is_outer) {
                 if (is_outer) {
                     translate([-bore_d * 0.5, 0, 0])
                         rotate([0, 90, 0])
-                            cylinder(h = export_port_stub + bore_d * 0.5, d = d, $fn = 48);
+                            cylinder(h = stub_len + bore_d * 0.5, d = d, $fn = 48);
                 } else {
                     hull() {
                         translate([-bore_d * 0.55, 0, 0])
@@ -912,14 +912,14 @@ module housing_export_port(start_angle_deg, exit_angles, bore_d, is_outer) {
                     }
                     translate([0.9, 0, 0])
                         rotate([0, 90, 0])
-                            cylinder(h = export_port_stub - 0.8, d = bore_d, $fn = 48);
+                            cylinder(h = stub_len - 0.8, d = bore_d, $fn = 48);
                 }
             }
         }
     }
 }
 
-module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer) {
+module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer, stub_len = export_port_stub) {
     target_yaw   = exit_angles[0];
     target_pitch = exit_angles[1];
     port_yaw     = calc_port_yaw(target_yaw);
@@ -935,7 +935,7 @@ module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer) {
     rotate([0, 0, start_angle_deg + 90]) {
         translate([0, y_pivot, port_center_z]) {
             rotate([0, 0, -port_yaw]) {
-                translate([export_port_stub - 0.1, 0, 0]) {
+                translate([stub_len - 0.1, 0, 0]) {
                     fast_swept_pipe(
                         diam = d,
                         yaw_end = rem_yaw,
@@ -975,8 +975,9 @@ module blower_housing_base(include_outer_lip = true) {
             );
 
             for (p = outlet_ports) {
-                housing_export_port(p[0], [p[2], p[3]], port_bore_d(p[1]), is_outer = true);
-                curved_outlet_pipe(p[0], [p[2], p[3]], port_bore_d(p[1]), is_outer = true);
+                stub_l = (len(p) > 4) ? p[4] : export_port_stub;
+                housing_export_port(p[0], [p[2], p[3]], port_bore_d(p[1]), is_outer = true, stub_len = stub_l);
+                curved_outlet_pipe(p[0], [p[2], p[3]], port_bore_d(p[1]), is_outer = true, stub_len = stub_l);
             }
         }
 
@@ -1020,8 +1021,9 @@ module blower_housing_base(include_outer_lip = true) {
 
         // Outlet bores
         for (p = outlet_ports) {
-            housing_export_port(p[0], [p[2], p[3]], port_bore_d(p[1]), is_outer = false);
-            curved_outlet_pipe(p[0], [p[2], p[3]], port_bore_d(p[1]), is_outer = false);
+            stub_l = (len(p) > 4) ? p[4] : export_port_stub;
+            housing_export_port(p[0], [p[2], p[3]], port_bore_d(p[1]), is_outer = false, stub_len = stub_l);
+            curved_outlet_pipe(p[0], [p[2], p[3]], port_bore_d(p[1]), is_outer = false, stub_len = stub_l);
         }
     }
 }

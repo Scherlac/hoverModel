@@ -38,6 +38,10 @@ end_taper_ratio = 0.45; // End size multiplier relative to center (0.45 = 45%)
 wall_thickness = 0.92; // Minimum wall thickness around internal channels (mm)
 intake_height = 12.0; // Total height of vertical intake above main spine top (mm)
 intake_transition_h = 3.5; // Height of smooth circular-to-narrow funnel transition (mm)
+intake_socket_id = 11.20; // Slip-fit female socket ID for turbine 10.90 mm OD nozzle (mm)
+intake_socket_depth = 5.5; // Depth of slip-fit nozzle socket at top of intake (mm)
+intake_socket_chamfer = 1.0; // Top lead-in chamfer height for nozzle insertion (mm)
+intake_socket_wall = 1.4; // Outer wall thickness around the slip-fit socket (mm)
 use_optimal_pipe = true; // Auto-calculate optimal flow areas by hole count
 manual_pipe_id = 6.0; // Used only if use_optimal_pipe = false
 diameter_scale_factor = 1.5; // Multiplier applied to calculated bore diameters
@@ -281,11 +285,14 @@ module intake_assembly(is_outer) {
   mid_y = plate_length_y / 2;
   w_off = is_outer ? 2 * wall_thickness : 0;
   d_top = intake_id + w_off;
+  d_socket = is_outer ? (intake_socket_id + 2 * intake_socket_wall) : intake_socket_id;
   w_bot = spine_w_center + w_off;
   l_bot = max(spine_w_center, intake_id * 1.15) + w_off;
   funnel_base_z = spine_base_z + (spine_h_center * 0.55);
   funnel_top_z = spine_top_outer_z + intake_transition_h;
-  pipe_top_z = spine_top_outer_z + intake_height + (is_outer ? 0 : 1.0);
+  pipe_top_z = spine_top_outer_z + intake_height;
+  socket_bot_z = max(funnel_top_z + 1.0, pipe_top_z - intake_socket_depth);
+  socket_taper_z = socket_bot_z - 1.5;
   union() {
     hull() {
       translate([mid_x, mid_y, funnel_base_z])
@@ -295,7 +302,23 @@ module intake_assembly(is_outer) {
         cylinder(h=0.2, d=d_top);
     }
     translate([mid_x, mid_y, funnel_top_z])
-      cylinder(h=max(0.5, pipe_top_z - funnel_top_z), d=d_top);
+      cylinder(h=max(0.5, socket_taper_z - funnel_top_z + 0.1), d=d_top);
+    hull() {
+      translate([mid_x, mid_y, socket_taper_z])
+        cylinder(h=0.2, d=d_top);
+      translate([mid_x, mid_y, socket_bot_z])
+        cylinder(h=0.2, d=d_socket);
+    }
+    translate([mid_x, mid_y, socket_bot_z])
+      cylinder(h=max(0.5, pipe_top_z - socket_bot_z + (is_outer ? 0 : 1.0)), d=d_socket);
+    if (!is_outer && intake_socket_chamfer > 0) {
+      translate([mid_x, mid_y, pipe_top_z - intake_socket_chamfer])
+        cylinder(
+          h=intake_socket_chamfer + 0.05,
+          d1=intake_socket_id,
+          d2=intake_socket_id + 2 * (intake_socket_chamfer + 0.05)
+        );
+    }
   }
 }
 module manifold_outer_pipes() {
