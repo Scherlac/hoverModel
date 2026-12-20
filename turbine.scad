@@ -16,16 +16,16 @@
 part_to_render = "housing_print";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
-motor_bell_od = 20.8;         // P1604 outer bell diameter
-motor_height = 15.5;          // P1604 body height (base to prop seat)
-motor_mount_sq = 9.0;         // 9x9 mm square mounting hole spacing (4x M2)
+motor_bell_od = 20.08;         // P1604 outer bell diameter
+motor_height = 12.6;          // P1604 body height (base to prop seat)
+motor_mount_diag = 9.0;       // 9.0 mm diagonal mounting hole spacing (4x M2 bolt circle)
 motor_screw_d = 2.2;          // M2 clearance hole diameter
 motor_cbore_d = 4.2;          // M2 screw head counterbore diameter
 motor_center_hole_d = 5.4;    // Center C-clip / bearing relief hole
 motor_shaft_d = 1.60;         // 1.5mm T-mount center shaft hole (PETG tolerance)
 motor_shaft_chamfer = 3.0;   // Bottom lead-in chamfer on motor shaft hole for clean printing & alignment (mm)
 motor_tmount_pitch = 5.0;     // 5.0mm M2 T-mount screw spacing on impeller hub
-motor_radial_gap = 0.8;       // Radial air gap between motor bell and impeller cup
+motor_radial_gap = 0.04;       // Radial air gap between motor bell and impeller cup
 
 // --- Independent Motor Vertical Position & Impeller Height ---
 motor_mount_z   = 2.6;        // Z height where motor base sits in housing base (mm)
@@ -40,7 +40,9 @@ hub_screw_cbore_depth = hub_cap_t - 6+ motor_mount_z;  // Counterbore depth from
 // --- Angled Motor Cooling Ventilation Channels (Blue Arrow) ---
 vent_hole_d     = 2;        // Diameter of each angled cooling channel (mm)
 vent_start_r    = 10.0;        // Radial start position inside the motor bell cup ceiling (mm)
-vent_angle_deg  = 90.0;       // Outward & upward tilt angle from vertical (exits on curved hub wall!)
+vent_angle_deg  = 60.0;       // Outward & upward tilt angle from vertical (exits on curved hub wall!)
+vent_h_angle_deg  = -30.0;       // Outward & upward tilt angle from vertical (exits on curved hub wall!)
+vent_angle_offset = 15.0;
 
 // --- 3D Turbo-Style Impeller Parametrics ---
 use_impeller_shroud = false;  // false = 1-piece open impeller (no ring); true = 2-piece shrouded
@@ -106,7 +108,8 @@ compact_hub_boss_r          = 2.8;  // Compact top hub radius when motor bell st
 
 // --- Integrated Aerodynamic Impeller Nose Cone ---
 use_nose_cone    = true;      // true = merges aerodynamic spinner nose cone directly into the impeller
-nose_cone_height = 6.5;       // Height of the integrated nose cone above `hub_height` (mm)
+nose_cone_height = 2.2;       // Height of the integrated nose cone above `hub_height` (mm)
+
 nose_cone_tip_r  = 1.6;       // Rounded aerodynamic tip radius (mm)
 nose_cone_chamfer_start_t = 0.35; // Start of the blunt-top outer chamfer
 nose_cone_flat_start_t    = 0.85; // End of the outer chamfer and start of the cylindrical rim
@@ -134,7 +137,8 @@ housing_split_lip    = 1.4;   // Raised outer alignment rim height on bottom hou
 lip_radial_clearance = 0.20;  // PETG slip-fit clearance between top lid disc and bottom rim (mm)
 arm_cutout_clearance = 0.25;  // Side clearance in bottom rim cutouts for top Technic arms (mm)
 wire_slot_w          = 5.5;
-wire_slot_h          = 2.5;
+wire_slot_h          = 2.2;
+wire_slot_l          = 20.0;
 
 // --- Flexible LEGO Technic Vertical Pin Mounting & Lid Alignment Lugs ---
 technic_pitch = 8.0;          // Standard LEGO Technic grid pitch (mm)
@@ -142,8 +146,8 @@ technic_pitch = 8.0;          // Standard LEGO Technic grid pitch (mm)
 technic_pin_grid_coords = [
     [ -2,  5],   // Top-Right lug    (+40.0 mm, +32.0 mm)
     [ 2,  5],   // Top-Right lug    (+40.0 mm, +32.0 mm)
-    [ 5,  7],   // Top-Right lug    (+40.0 mm, +32.0 mm)
-    [-5,  7],   // Top-Left lug     (-40.0 mm, +32.0 mm)
+    [ 5,  6],   // Top-Right lug    (+40.0 mm, +32.0 mm)
+    [-5,  6],   // Top-Left lug     (-40.0 mm, +32.0 mm)
     [-5, -3],   // Bottom-Left lug  (-40.0 mm, -32.0 mm)
     [ 5, -3],    // Bottom-Right lug (+40.0 mm, -32.0 mm)
     [ 0, -6]    // Bottom-Right lug (+40.0 mm, -32.0 mm)
@@ -406,13 +410,13 @@ module single_3d_blade(v_steps = 64, w_steps = 24, shroud_inset = 0) {
 // Module 1: Integrated Nose Cone, Shroud Ring & Rotor Core
 // ==========================================
 module impeller_nose_cone_solid() {
-    steps = 48;
+    steps = 28;
     cone_pts = concat(
         [[0, -0.2], [r_hub_top, -0.2], [r_hub_top, 0]],
         [for (i = [1 : steps - 1])
             let(
                 t = i / steps,
-                z = nose_cone_height * t,
+                z = nose_cone_height *t,
                 r_body = r_hub_top * pow(1 - pow(t, 1.55), 0.72),
                 chamfer_start_r = r_hub_top
                     * pow(1 - pow(nose_cone_chamfer_start_t, 1.55), 0.72),
@@ -538,9 +542,9 @@ module impeller_rotor_core(shroud_inset = 0) {
         // 4. Angled centrifugal motor cooling vents aligned with blade count (exits between blades along curved hub wall!)
         if (cup_cavity_h > 0.5) {
             for (b = [0 : num_blades - 1]) {
-                rotate([0, 0, (b + 0.5) * (360 / num_blades)+15])
+                rotate([0, 0, (b + 0.5) * (360 / num_blades)+vent_angle_offset])
                     translate([vent_start_r, 0, cup_cavity_h - 2.2])
-                        rotate([0, vent_angle_deg, -30])
+                        rotate([0, vent_angle_deg, vent_h_angle_deg])
                             cylinder(h = 10.0, d = vent_hole_d, $fn = 36);
             }
         }
@@ -949,7 +953,7 @@ module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer) {
 // Module 5: Flat-Bottom Housing Base, Top Lid & Assembly
 // ==========================================
 module blower_housing_base(include_outer_lip = true) {
-    half_sq = motor_mount_sq / 2;
+    half_sq = motor_mount_diag / (2 * sqrt(2));
     max_volute_r = r_imp_max + conductor_base_gap + conductor_expansion * max_sector_scale;
     top_z = include_outer_lip ? (chamber_top_z + housing_split_lip) : chamber_top_z;
 
@@ -1003,14 +1007,14 @@ module blower_housing_base(include_outer_lip = true) {
                     cylinder(h = max(1.4, motor_mount_z - 1.2), d = motor_cbore_d);
             }
         }
-        for (ang = [0, 90, 180, 270]) {
+        for (ang = [90]) {
             translate([7.5 * cos(ang), 7.5 * sin(ang), -0.5])
-                cylinder(h = motor_mount_z + 1.0, d = 2.6);
+                cylinder(h = motor_mount_z + 1.0, d = wire_slot_w);
         }
 
         // Wire routing slot at bottom of housing base
-        translate([-wire_slot_w / 2, -(max_volute_r + 4), -0.5])
-            cube([wire_slot_w, max_volute_r + 4, wire_slot_h + 0.5]);
+        translate([-wire_slot_w / 2, 7.5, -0.5])
+            cube([wire_slot_w, wire_slot_l, wire_slot_h ]);
 
         // Outlet bores
         for (p = outlet_ports) {
