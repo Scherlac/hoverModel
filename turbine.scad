@@ -13,7 +13,7 @@
 // --- Render Mode ---
 // Options: "cutaway", "assembly", "housing", "housing_cutaway", "housing_print",
 //          "impeller", "impeller_cutaway", "impeller_print"
-part_to_render = "impeller";
+part_to_render = "impeller_cutaway";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
 motor_bell_od = 20.8;         // P1604 outer bell diameter
@@ -31,11 +31,11 @@ motor_radial_gap = 0.8;       // Radial air gap between motor bell and impeller 
 motor_mount_z   = 2.6;        // Z height where motor base sits in housing base (mm)
 impeller_bot_z  = 10.0;       // Z height of impeller backplate bottom in housing (mm)
 impeller_height = 22.5;       // Total impeller blade/eye height above backplate (mm)
-hub_cap_t       = 8.8;        // Top hub cap thickness above motor prop seat (includes M2 counterbore)
+hub_cap_t       = 12.8;        // Top hub cap thickness above motor prop seat (includes M2 counterbore)
 
 // --- Top M2 T-Mount Screw Counterbores on Impeller Hub ---
 hub_screw_cbore_d     = 4.2;  // M2 screw head counterbore diameter on top of impeller cap (mm)
-hub_screw_cbore_depth = 6.1;  // Counterbore depth from `hub_height` (extends upward through integrated nose cone!)
+hub_screw_cbore_depth = hub_cap_t - 6+ motor_mount_z;  // Counterbore depth from `hub_height` (extends upward through integrated nose cone!)
 
 // --- Angled Motor Cooling Ventilation Channels (Blue Arrow) ---
 vent_hole_d     = 2;        // Diameter of each angled cooling channel (mm)
@@ -53,25 +53,55 @@ num_blades   = 8;             // Number of 3D blades
 blade_hub_start_u = 0.0;  // Where blade root starts down the hub slope (0.0 = top rim)
 
 // Angular displacement in degrees, indexed by [radial station][hub-to-shroud station].
-// Five rows span the blade from hub to outer rim; seven columns span its thickness.
+// Seven rows span the blade from hub to outer rim; five columns span its thickness.
 // Values are interpolated bilinearly between stations.
+ID = [1, 1, 1, 1, 1];
+RAMP = [1,2,3,4,5];
+
 blade_angle_matrix_deg = [
-    [  6.000,  10.667,  15.333,  20.000,  24.667,  29.333,  34.000 ],
-    [ -2.234,   0.134,   2.502,   4.870,   7.238,   9.606,  11.974 ],
-    [-13.101, -12.393, -11.685, -10.977, -10.269,  -9.561,  -8.853 ],
-    [-24.994, -25.075, -25.157, -25.239, -25.321, -25.403, -25.485 ],
-    [-38.000, -38.000, -38.000, -38.000, -38.000, -38.000, -38.000 ]
+    [42, 44, 46, 48, 50],
+    [4.4, 6.934, 9.247, 12.337, 14.649],
+    [-5.856, -3.134, -0.412, 2.31, 5.032],
+    [-13.101, -12.039, -10.977, -9.915, -8.853],
+    [-21.03, -20.757, -20.485, -20.213, -19.941],
+    [-29.329, -29.411, -29.493, -29.575, -29.657],
+    [-38, -38, -38, -38, -38]
 ];
 
 // Full blade thickness in millimetres at the same [radial][hub-to-shroud] stations.
 blade_thickness_matrix = [
-    [0.900, 0.876, 0.852, 0.828, 0.804, 0.780, 0.756],
-    [1.147, 1.117, 1.086, 1.056, 1.025, 0.994, 0.964],
-    [1.250, 1.217, 1.183, 1.150, 1.117, 1.083, 1.050],
-    [1.147, 1.117, 1.086, 1.056, 1.025, 0.994, 0.964],
-    [0.900, 0.876, 0.852, 0.828, 0.804, 0.780, 0.756]
+    [0.9, 0.864, 0.828, 0.792, 0.756],
+    [3.1, 2.52, 2.22, 1.61, 1.0],
+    [3.11, 1.134, 1.087, 1.04, 0.993],
+    [2.2, 1.2, 1.15, 1.1, 1.05],
+    [2.2, 1.134, 1.087, 1.04, 0.993],
+    [2.2, 1.022, 0.98, 0.937, 0.895],
+    [2.1, 0.864, 0.828, 0.792, 0.756]
 ];
-inducer_hub_r_add           = -2.5; // Top hub cap margin outside motor bell cup
+
+// Normalized meridional offsets applied to v and w before calculating (r,z).
+// The matrices use the same [radial][hub-to-shroud] layout as the controls above.
+// Positive v moves toward the outer rim; positive w moves toward the shroud.
+blade_v_offset_matrix = [
+    [0, 0, 0, 0, 0.1],
+    [0, 0, 0, 0, 0.033],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0]
+];
+
+blade_w_offset_matrix = [
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 0]
+];
+inducer_hub_r_add           = -5.5; // Top hub cap margin outside motor bell cup
 compact_hub_boss_r          = 2.8;  // Compact top hub radius when motor bell stays below impeller backplate
 
 // --- Integrated Aerodynamic Impeller Nose Cone ---
@@ -272,7 +302,7 @@ function blade_point(v, w, side, shroud_inset = 0) =
     )
     [r_base * cos(ang), r_base * sin(ang), z_base];
 
-module single_3d_blade(v_steps = 24, w_steps = 10, shroud_inset = 0) {
+module single_3d_blade(v_steps = 64, w_steps = 24, shroud_inset = 0) {
     nv = v_steps + 1;
     nw = w_steps + 1;
     stride = nv * nw;
@@ -280,12 +310,24 @@ module single_3d_blade(v_steps = 24, w_steps = 10, shroud_inset = 0) {
     pts_neg = [
         for (iv = [0 : v_steps])
             for (iw = [0 : w_steps])
-                blade_point(iv / v_steps, iw / w_steps, -1, shroud_inset)
+                let(
+                    v = iv / v_steps,
+                    w = iw / w_steps,
+                    v_offset = bilinear_matrix_value(blade_v_offset_matrix, v, w),
+                    w_offset = bilinear_matrix_value(blade_w_offset_matrix, v, w)
+                )
+                blade_point(v+v_offset, w+w_offset, -1, shroud_inset)
     ];
     pts_pos = [
         for (iv = [0 : v_steps])
             for (iw = [0 : w_steps])
-                blade_point(iv / v_steps, iw / w_steps, +1, shroud_inset)
+                let(
+                    v = iv / v_steps,
+                    w = iw / w_steps,
+                    v_offset = bilinear_matrix_value(blade_v_offset_matrix, v, w),
+                    w_offset = bilinear_matrix_value(blade_w_offset_matrix, v, w)
+                )
+                blade_point(v+v_offset, w+w_offset, +1, shroud_inset)
     ];
     pts = concat(pts_neg, pts_pos);
 
@@ -397,7 +439,7 @@ module impeller_rotor_core(shroud_inset = 0) {
 
             for (b = [0 : num_blades - 1]) {
                 rotate([0, 0, b * (360 / num_blades)])
-                    single_3d_blade(v_steps = 24, w_steps = 10, shroud_inset = shroud_inset);
+                    single_3d_blade(v_steps = 64, w_steps = 24, shroud_inset = shroud_inset);
             }
         }
 
@@ -434,7 +476,7 @@ module impeller_rotor_core(shroud_inset = 0) {
         // 4. Angled centrifugal motor cooling vents aligned with blade count (exits between blades along curved hub wall!)
         if (cup_cavity_h > 0.5) {
             for (b = [0 : num_blades - 1]) {
-                rotate([0, 0, (b + 0.5) * (360 / num_blades)+20])
+                rotate([0, 0, (b + 0.5) * (360 / num_blades)+15])
                     translate([vent_start_r, 0, cup_cavity_h - 2.2])
                         rotate([0, vent_angle_deg, -30])
                             cylinder(h = 10.0, d = vent_hole_d, $fn = 36);
