@@ -13,7 +13,7 @@
 // --- Render Mode ---
 // Options: "cutaway", "assembly", "housing", "housing_cutaway", "housing_print",
 //          "impeller", "impeller_cutaway", "impeller_print"
-part_to_render = "impeller_cutaway";
+part_to_render = "impeller";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
 motor_bell_od = 20.8;         // P1604 outer bell diameter
@@ -47,7 +47,7 @@ use_impeller_shroud = false;  // false = 1-piece open impeller (no ring); true =
 impeller_od         = 66.0;   // Outer tip diameter of impeller (mm)
 impeller_disc_t     = 1.6;    // Bottom carrier backplate thickness (mm)
 
-num_blades   = 8;             // Number of 3D blades
+num_blades   = 7;             // Number of 3D blades
 
 // --- Blade Geometry Controls ---
 blade_hub_start_u = 0.0;  // Where blade root starts down the hub slope (0.0 = top rim)
@@ -108,6 +108,7 @@ compact_hub_boss_r          = 2.8;  // Compact top hub radius when motor bell st
 use_nose_cone    = true;      // true = merges aerodynamic spinner nose cone directly into the impeller
 nose_cone_height = 6.5;       // Height of the integrated nose cone above `hub_height` (mm)
 nose_cone_tip_r  = 1.6;       // Rounded aerodynamic tip radius (mm)
+nose_cone_cap_start_t = 0.78; // Fraction of nose height where the rounded apex begins
 
 shroud_eye_id       = 46.0;   // Intake eye inner diameter at top of impeller (mm)
 shroud_outer_ratio  = 0.90;   // Upper blade/shroud contour reaches 90% of impeller OD
@@ -371,15 +372,21 @@ module single_3d_blade(v_steps = 64, w_steps = 24, shroud_inset = 0) {
 // Module 1: Integrated Nose Cone, Shroud Ring & Rotor Core
 // ==========================================
 module impeller_nose_cone_solid() {
-    steps = 28;
+    steps = 48;
     cone_pts = concat(
         [[0, -0.2], [r_hub_top, -0.2], [r_hub_top, 0]],
         [for (i = [1 : steps - 1])
             let(
                 t = i / steps,
                 z = nose_cone_height * t,
-                r_raw = r_hub_top * pow(1 - pow(t, 1.55), 0.72),
-                r = max(nose_cone_tip_r * cos(90 * t), r_raw)
+                cap_start_r = r_hub_top
+                    * pow(1 - pow(nose_cone_cap_start_t, 1.55), 0.72),
+                r_body = r_hub_top * pow(1 - pow(t, 1.55), 0.72),
+                cap_t = (t - nose_cone_cap_start_t) / (1 - nose_cone_cap_start_t),
+                r_cap = cap_start_r * cos(90 * cap_t),
+                r = (t < nose_cone_cap_start_t)
+                    ? r_body
+                    : max(nose_cone_tip_r * cos(90 * cap_t), r_cap)
             )
             [r, z]
         ],

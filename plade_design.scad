@@ -7,7 +7,7 @@
 // --- 2D Hole Array Parameters (Bottom Side) ---
 hole_rows = 10; // Number of rows along the Y-axis
 hole_cols = 4; // Number of holes per row along the X-axis
-hole_diameter = 0.8; // Diameter of each bottom hole (mm)
+hole_diameter = 1.0; // Diameter of each bottom hole (mm)
 row_pitch_y = 12.0; // Center-to-center spacing between rows along Y (mm)
 margin_x = 4.0; // Distance from X edges to outer holes (mm)
 margin_y = 6.0; // Distance from Y ends to outer rows (mm)
@@ -18,7 +18,7 @@ plate_width_x = 45.0; // Plate dimension along X-axis (mm)
 plate_length_y =
   (hole_rows > 1) ? (hole_rows - 1) * row_pitch_y + 2 * margin_y
   : 2 * margin_y; // Auto-calculated flat Y-length: 120.0 mm
-plate_thickness = 1.0; // Solid base thickness (mm)
+plate_thickness = 1.80; // Solid base thickness (mm)
 
 // --- Front & Rear Ski Nose Parameters ---
 enable_ski_noses = true; // Toggle upturned front and rear ski tips
@@ -35,19 +35,20 @@ taper_row_runners = true; // Tapers the transverse X-ribs toward the left/right 
 end_taper_ratio = 0.45; // End size multiplier relative to center (0.45 = 45%)
 
 // --- Manifold & Centered Orthogonal Intake ---
-wall_thickness = 0.4; // Minimum wall thickness around internal channels (mm)
+wall_thickness = 0.92; // Minimum wall thickness around internal channels (mm)
 intake_height = 12.0; // Total height of vertical intake above main spine top (mm)
 intake_transition_h = 3.5; // Height of smooth circular-to-narrow funnel transition (mm)
 use_optimal_pipe = true; // Auto-calculate optimal flow areas by hole count
 manual_pipe_id = 6.0; // Used only if use_optimal_pipe = false
 diameter_scale_factor = 1.5; // Multiplier applied to calculated bore diameters
+diameter_scale_factor2 = 1.5; // Multiplier applied to calculated bore diameters
 
 // --- LEGO Technic Mount Parameters (Two 5-Length Beams) ---
 enable_lego_mounts = true; // Toggle the two 5-hole LEGO Technic mounts
 lego_orient_along_x = true; // true = across X-width (perpendicular to spine), false = along Y
 lego_holes = 5; // 5-length LEGO Technic beam (4 * 8mm = 32mm hole span)
 lego_height = 9.6; // 9.6mm (1 LEGO brick height) ensures full pin depth above ribs
-lego_bay_index = 3; // Places mounts in the clear bay between rows 3 & 4 from each end
+lego_bay_index = 1; // Places mounts in the clear bay between rows 3 & 4 from each end
 lego_offset_x = 0.0; // X offset from plate center (used when lego_orient_along_x = true)
 lego_hole_tolerance = 0.15; // PLA fit tolerance for 4.8mm Technic pins (mm)
 
@@ -73,9 +74,9 @@ spine_eq_center = diameter_scale_factor * (
   use_optimal_pipe ? 2 * sqrt(( (total_holes / 2) * single_hole_area) / PI)
   : intake_id * 0.85
 );
-spine_eq_end =
-  taper_main_spine ? max(hole_diameter * 1.6, spine_eq_center * end_taper_ratio)
-  : spine_eq_center;
+spine_eq_end = diameter_scale_factor2 *
+  (taper_main_spine ? max(hole_diameter * 1.6, spine_eq_center * end_taper_ratio)
+  : spine_eq_center);
 
 spine_w_center = spine_eq_center / sqrt(channel_aspect_ratio);
 spine_h_center = spine_eq_center * sqrt(channel_aspect_ratio);
@@ -89,8 +90,8 @@ row_eq_center = diameter_scale_factor * (
   : (manual_pipe_id / sqrt(hole_rows))
 );
 row_eq_end =
-  taper_row_runners ? max(hole_diameter * 1.2, row_eq_center * end_taper_ratio)
-  : row_eq_center;
+  diameter_scale_factor2 * (taper_row_runners ? max(hole_diameter * 1.2, row_eq_center * end_taper_ratio)
+  : row_eq_center);
 
 row_w_center = row_eq_center / sqrt(channel_aspect_ratio);
 row_h_center = row_eq_center * sqrt(channel_aspect_ratio);
@@ -350,7 +351,7 @@ module internal_fluid_network() {
     }
     // 3. Narrow & Tall Tapered Transverse Row Bores + 80° Rearward-Aimed Drop Holes
     nozzle_top_z = row_base_z + (row_h_end / 2);
-    nozzle_len = (nozzle_top_z + 0.6) / cos(jet_backward_tilt_deg);
+    nozzle_len = (nozzle_top_z - 0.16) / cos(jet_backward_tilt_deg);
     for (r = [0:hole_rows - 1]) {
       ry = (hole_rows == 1) ? mid_y : first_y + r * row_pitch_y;
       row_rib_loft(ry, is_outer=false);
