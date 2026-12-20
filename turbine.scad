@@ -108,7 +108,11 @@ compact_hub_boss_r          = 2.8;  // Compact top hub radius when motor bell st
 use_nose_cone    = true;      // true = merges aerodynamic spinner nose cone directly into the impeller
 nose_cone_height = 6.5;       // Height of the integrated nose cone above `hub_height` (mm)
 nose_cone_tip_r  = 1.6;       // Rounded aerodynamic tip radius (mm)
-nose_cone_cap_start_t = 0.78; // Fraction of nose height where the rounded apex begins
+nose_cone_chamfer_start_t = 0.35; // Start of the blunt-top outer chamfer
+nose_cone_flat_start_t    = 0.85; // End of the outer chamfer and start of the cylindrical rim
+nose_cone_flat_radius     = 5.7;  // Outer radius of the cylindrical-style flat top (mm)
+nose_cone_inner_d         = motor_tmount_pitch + hub_screw_cbore_d + 0.2; // Central cutout enclosing all 4x M2 counterbores (mm)
+nose_cone_inner_chamfer_h = 0.6;  // 45-deg inner chamfer height at the top of the nose cone cutout (mm)
 
 shroud_eye_id       = 46.0;   // Intake eye inner diameter at top of impeller (mm)
 shroud_outer_ratio  = 0.90;   // Upper blade/shroud contour reaches 90% of impeller OD
@@ -379,18 +383,22 @@ module impeller_nose_cone_solid() {
             let(
                 t = i / steps,
                 z = nose_cone_height * t,
-                cap_start_r = r_hub_top
-                    * pow(1 - pow(nose_cone_cap_start_t, 1.55), 0.72),
                 r_body = r_hub_top * pow(1 - pow(t, 1.55), 0.72),
-                cap_t = (t - nose_cone_cap_start_t) / (1 - nose_cone_cap_start_t),
-                r_cap = cap_start_r * cos(90 * cap_t),
-                r = (t < nose_cone_cap_start_t)
+                chamfer_start_r = r_hub_top
+                    * pow(1 - pow(nose_cone_chamfer_start_t, 1.55), 0.72),
+                chamfer_t = (t - nose_cone_chamfer_start_t)
+                    / (nose_cone_flat_start_t - nose_cone_chamfer_start_t),
+                r_chamfer = chamfer_start_r
+                    + (nose_cone_flat_radius - chamfer_start_r) * chamfer_t,
+                r = (t < nose_cone_chamfer_start_t)
                     ? r_body
-                    : max(nose_cone_tip_r * cos(90 * cap_t), r_cap)
+                    : (t < nose_cone_flat_start_t)
+                        ? r_chamfer
+                        : nose_cone_flat_radius
             )
             [r, z]
         ],
-        [[0, nose_cone_height]]
+        [[nose_cone_flat_radius, nose_cone_height], [0, nose_cone_height]]
     );
 
     rotate_extrude(convexity = 4)
@@ -468,7 +476,7 @@ module impeller_rotor_core(shroud_inset = 0) {
             cylinder(h = total_rotor_h + 2.0, d = motor_shaft_d, $fn = 36);
 
 
-        // 3. 4x M2 T-mount motor screw holes + top counterbores extending through the integrated nose cone
+        // 3. 4x M2 T-mount motor screw holes + central nose cone cutout with inner chamfer (or 4x counterbores if no nose cone)
         for (ang = [45, 135, 225, 315]) {
             sx = (motor_tmount_pitch / 2) * cos(ang);
             sy = (motor_tmount_pitch / 2) * sin(ang);
@@ -476,8 +484,25 @@ module impeller_rotor_core(shroud_inset = 0) {
             translate([sx, sy, -0.5])
                 cylinder(h = total_rotor_h + 2.0, d = motor_screw_d, $fn = 36);
 
-            translate([sx, sy, hub_height - hub_screw_cbore_depth])
-                cylinder(h = hub_screw_cbore_depth + (use_nose_cone ? nose_cone_height : 0) + 1.0, d = hub_screw_cbore_d, $fn = 36);
+            if (!use_nose_cone) {
+                translate([sx, sy, hub_height - hub_screw_cbore_depth])
+                    cylinder(h = hub_screw_cbore_depth + 1.0, d = hub_screw_cbore_d, $fn = 36);
+            }
+        }
+
+        if (use_nose_cone) {
+            translate([0, 0, hub_height - hub_screw_cbore_depth])
+                cylinder(h = hub_screw_cbore_depth + nose_cone_height + 1.0, d = nose_cone_inner_d, $fn = 72);
+
+            if (nose_cone_inner_chamfer_h > 0) {
+                translate([0, 0, total_rotor_h - nose_cone_inner_chamfer_h])
+                    cylinder(
+                        h = nose_cone_inner_chamfer_h + 0.05,
+                        d1 = nose_cone_inner_d,
+                        d2 = nose_cone_inner_d + 2 * (nose_cone_inner_chamfer_h + 0.05),
+                        $fn = 72
+                    );
+            }
         }
 
         // 4. Angled centrifugal motor cooling vents aligned with blade count (exits between blades along curved hub wall!)
