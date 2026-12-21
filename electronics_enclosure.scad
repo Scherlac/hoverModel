@@ -20,11 +20,16 @@ technic_lug_od = 9.6;
 technic_beam_h = 7.8;         // 1.0 LEGO Technic beam height
 technic_half_h = technic_beam_h / 2; // 0.5 LEGO Technic half-height bar (3.9 mm)
 
-// Primary under-turbine lugs (matching turbine.scad inner/center lugs)
+// Primary under-turbine & stability/compatibility lugs
 inner_technic_grid = [
     [-2,  5],   // (-16, +40)
+    [-1,  5],   // ( -8, +40)
+    [ 0,  5],   // (  0, +40)
+    [ 1,  5],   // ( +8, +40)
     [ 2,  5],   // (+16, +40)
-    [ 0, -6]    // (  0, -48)
+    [-2, -6],   // (-16, -48)
+    [ 0, -6],   // (  0, -48)
+    [ 2, -6]    // (+16, -48)
 ];
 
 // Side-arm lugs sharing the ski-plate pin locations (2-hole arms for 1-LEGO inward ski shift)
@@ -50,8 +55,8 @@ bat_h = 16.0;
 
 // 2. 20A Brushless ESC (23.5 x 12 x 5 mm) - Side rail
 esc_l = 23.5 + 2 * fit_tol;
-esc_w = 12.0 + 2 * fit_tol;
-esc_h = 5.0;
+esc_w = 5.0 + 2 * fit_tol;
+esc_h = 12.0;
 
 // 3. SX ESP32-C3 0.42" OLED SuperMini (~22.5 x 18 x 6 mm) - Front shelf
 esp_l = 22.5 + 2 * fit_tol;
@@ -66,7 +71,7 @@ gyro_h = 3.0;
 // 5. TOF200C-VL53L0X Laser Distance Sensor (~20 x 13 x 3.5 mm) - Vertical at front (+Y)
 tof_w = 20.0 + 2 * fit_tol;
 tof_h = 13.0 + 2 * fit_tol;
-tof_t = 3.5 + fit_tol;
+tof_t = 2.0 + fit_tol;
 
 // 6. NEEBRC NB-S003 Micro Servo (20 x 11.5 x 21.3 mm) - Rear steering mount (-Y)
 servo_l = 20.0 + 2 * fit_tol;
@@ -100,23 +105,23 @@ mount_top_z = 19.6;           // Top of Technic bars (11.8mm below + 7.8mm Techn
 side_wall_h = mount_top_z;    // Left & right side walls reach Technic bar top
 
 // Centered Battery (X = 0, Y = -4 -> spans Y in [-41.9, +33.9], clearing Y=+40 & Y=-48 lugs)
-bat_cx = 0.0;
+bat_cx = 2.0;
 bat_cy = -4.0;
 
 // Front electronics shelf (+Y in front of [±2, 5] lugs at Y = +40)
 shelf_y0 = 44.5;
-shelf_y1 = 85.5;
+shelf_y1 = 74;
 shelf_w = 49.0;
 
 // ESP32-C3 OLED (front-left, USB-C facing -X), 20A ESC (front-right), GY-BMI160 (front-center)
-esp_cx = -12.5;
+esp_cx = -6.5;
 esp_cy = 56.5;
 
-esc_cx = 14.5;
-esc_cy = 57.0;
+esc_cx = -20;
+esc_cy = -5.0;
 
-gyro_cx = 0.0;
-gyro_cy = 75.0;
+gyro_cx = 13.0;
+gyro_cy = 52;
 
 // Vertical front-facing (+Y) TOF200C-VL53L0X bracket at front nose
 tof_cx = 0.0;
@@ -160,11 +165,11 @@ module technic_lug_bore(gx, gy, z_bot, h) {
         cylinder(h = technic_cbore_h + 0.2, d = technic_cbore_d);
 }
 
-// Low corner/edge stop (keeps component registered without enclosing walls)
+// Low corner/edge stop (arms extend inward along the component edges, never outside the wall)
 module corner_stop(x, y, sx, sy, arm = 5.0, h = rail_h, t = rail_t) {
-    translate([x - (sx < 0 ? t : 0), y - (sy < 0 ? arm : 0), floor_t - 0.1])
+    translate([x - (sx < 0 ? t : 0), y - (sy > 0 ? arm : 0), floor_t - 0.1])
         cube([t, arm, h + 0.1]);
-    translate([x - (sx < 0 ? arm : 0), y - (sy < 0 ? t : 0), floor_t - 0.1])
+    translate([x - (sx > 0 ? arm : 0), y - (sy < 0 ? t : 0), floor_t - 0.1])
         cube([arm, t, h + 0.1]);
 }
 
@@ -178,30 +183,30 @@ module open_carrier() {
 
     difference() {
         union() {
-            // 1. Main open floor plate under turbine (centered)
+            // 1. Main open floor plate + continuous front shelf floor (flush 49.0 mm width)
             translate([0, 0, 0])
-                rounded_plate(main_w, main_l, floor_t, r = 3.0);
+                rounded_plate(main_w, main_l, floor_t, r = 2.5);
+            translate([0, (shelf_y0 + shelf_y1) / 2, 0])
+                rounded_plate(shelf_w, shelf_y1 - shelf_y0 + 6.0, floor_t, r = 2.5);
 
-            // 1b. Left and Right Outer Side Walls (full length of main carrier)
+            // 1b. Left and Right Outer Side Walls (flush from rear Y=-46.5 to front Y=+48.0)
             for (sx = [-1, 1]) {
                 translate([
                     sx > 0 ? (main_w / 2 - wall_t) : (-main_w / 2),
-                    -main_l / 2 + 3.0,
+                    -main_l / 2 + 1.5,
                     0
                 ])
-                    cube([wall_t, main_l - 6.0, side_wall_h]);
+                    cube([wall_t, main_l - 1.5, side_wall_h]);
             }
 
-            // 2. Front electronics shelf (+Y) + left/right side walls
-            translate([0, (shelf_y0 + shelf_y1) / 2, 0])
-                rounded_plate(shelf_w, shelf_y1 - shelf_y0 + 6.0, floor_t, r = 2.5);
+            // 2. Front electronics shelf side walls (flush continuation from Y=+48.0 to Y=+84.0)
             for (sx = [-1, 1]) {
                 translate([
                     sx > 0 ? (shelf_w / 2 - wall_t) : (-shelf_w / 2),
-                    shelf_y0 - 2.0,
+                    main_l / 2 - 0.5,
                     0
                 ])
-                    cube([wall_t, shelf_y1 - shelf_y0 + 2.0, 8.0]);
+                    cube([wall_t, shelf_y1 - main_l / 2 - 1.0, 8.0]);
             }
 
             // 3. Minimal battery corner stops (centered at X = 0, Y = -4)
@@ -272,32 +277,24 @@ module open_carrier() {
             // 7. LEGO Technic Bars: half-height (3.9mm) for front/rear inner bars, full (7.8mm) for side lugs
             half_lug_z_bot = lug_z_top - technic_half_h;
 
-            // Front inner half-height bar at Y = +40 connecting [-2, 5], [2, 5] to the left/right side walls
-            hull() {
-                translate([-main_w / 2 + wall_t / 2, 5 * technic_pitch, half_lug_z_bot])
-                    cylinder(h = technic_half_h, d = technic_lug_od);
-                translate([main_w / 2 - wall_t / 2, 5 * technic_pitch, half_lug_z_bot])
-                    cylinder(h = technic_half_h, d = technic_lug_od);
-            }
+            // Front inner half-height bar at Y = +40 flush between the left/right side walls
+            translate([-main_w / 2 + wall_t / 2, 5 * technic_pitch - technic_lug_od / 2, half_lug_z_bot])
+                cube([main_w - wall_t, technic_lug_od, technic_half_h]);
 
-            // Rear inner half-height bar at Y = -48 connecting [0, -6] to the left/right side walls
-            hull() {
-                translate([-main_w / 2 + wall_t / 2, -6 * technic_pitch, half_lug_z_bot])
-                    cylinder(h = technic_half_h, d = technic_lug_od);
-                translate([main_w / 2 - wall_t / 2, -6 * technic_pitch, half_lug_z_bot])
-                    cylinder(h = technic_half_h, d = technic_lug_od);
-            }
+            // Rear inner half-height bar at Y = -48 flush between the left/right side walls
+            translate([-main_w / 2 + wall_t / 2, -6 * technic_pitch - technic_lug_od / 2, half_lug_z_bot])
+                cube([main_w - wall_t, technic_lug_od, technic_half_h]);
 
-            // Side Technic bars at [±5, 6] and [±5, -3] extending horizontally from side walls
-            // Open on both top and bottom so pins connect to both ski plate and turbine
+            // Side Technic bars at [±4, 6], [±5, 6] and [±4, -3], [±5, -3] anchored flush to outer side walls
+            // (no inward cylindrical bulge inside the carrier; open on both top and bottom)
             if (use_side_technic_arms) {
                 for (g = side_technic_grid) {
                     px = g[0] * technic_pitch;
                     py = g[1] * technic_pitch;
-                    ax = (g[0] > 0) ? (main_w / 2 - wall_t / 2) : (-main_w / 2 + wall_t / 2);
+                    wx = (g[0] > 0) ? (main_w / 2 - wall_t) : (-main_w / 2);
                     hull() {
-                        translate([ax, py, lug_z_bot])
-                            cylinder(h = technic_beam_h, d = technic_lug_od);
+                        translate([wx, py - technic_lug_od / 2, lug_z_bot])
+                            cube([wall_t, technic_lug_od, technic_beam_h]);
                         translate([px, py, lug_z_bot])
                             cylinder(h = technic_beam_h, d = technic_lug_od);
                     }
