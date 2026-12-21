@@ -8,7 +8,7 @@
 
 // --- Render Mode ---
 // Options: "carrier", "rudder", "assembly", "print"
-part_to_render = "assembly";
+part_to_render = "print";
 show_ghost_components = false; // Set true to preview component placement in OpenSCAD
 
 // --- LEGO Technic Mounting Grid (Synchronized with turbine.scad) ---
@@ -22,13 +22,17 @@ technic_half_h = technic_beam_h / 2; // 0.5 LEGO Technic half-height bar (3.9 mm
 
 // Primary under-turbine & stability/compatibility lugs
 inner_technic_grid = [
-    [-2,  5],   // (-16, +40)
-    [-1,  5],   // ( -8, +40)
-    [ 0,  5],   // (  0, +40)
-    [ 1,  5],   // ( +8, +40)
-    [ 2,  5],   // (+16, +40)
-    [-2, -6],   // (-16, -48)
+    [-2,  5],   // (-16, +40) turbine lug
+    [ 2,  5],   // (+16, +40) turbine lug
+    [-2,  6],   // (-16, +48) front 5-hole bar
+    [-1,  6],   // ( -8, +48)
+    [ 0,  6],   // (  0, +48)
+    [ 1,  6],   // ( +8, +48)
+    [ 2,  6],   // (+16, +48)
+    [-2, -6],   // (-16, -48) rear 5-hole bar
+    [-1, -6],   // ( -8, -48)
     [ 0, -6],   // (  0, -48)
+    [ 1, -6],   // ( +8, -48)
     [ 2, -6]    // (+16, -48)
 ];
 
@@ -254,16 +258,19 @@ module open_carrier() {
             // 6b. Lightweight Rear NEEBRC NB-S003 Servo Truss (-Y, centered at X = 0, Y = -66.0)
             // Unobstructed bottom insertion: servo slides up from below until its mounting ears
             // rest flush against the underside (z = 16.2) of the front & rear cross-bridges.
+            // Horizontal bottom anchor bridge reinforcing the rear floor at the diagonal rod roots
+            translate([-13.0, -51.0, 0])
+                cube([26.0, 7.0, floor_t + 0.8]);
             for (sx = [-1, 1]) {
                 rail_x = sx > 0 ? (servo_w / 2 + 0.2) : (-servo_w / 2 - 2.8);
                 // Slim top side rail tied into the top rear Technic bar (Y = -48)
                 translate([rail_x, servo_cy - servo_ear_pitch / 2 - 3.5, servo_plate_z])
                     cube([2.6, (-48.0) - (servo_cy - servo_ear_pitch / 2 - 3.5), servo_plate_t]);
-                // Diagonal support rod outside servo width (X = ±6.35..8.95 mm) from bottom floor (Y = -48, z = 0)
-                // to rear of servo frame (Y = -81.5, z = 16.2), leaving the center clear for bottom insertion
+                // Diagonal support rod outside servo width (X = ±6.35..8.95 mm) from reinforced bottom floor
+                // (Y = -45..-51, z = 0) to rear of servo frame (Y = -81.5, z = 16.2)
                 hull() {
-                    translate([rail_x, -48.0 - 2.0, 0])
-                        cube([2.6, 3.0, floor_t + 1.0]);
+                    translate([rail_x, -51.0, 0])
+                        cube([2.6, 6.0, floor_t + 1.0]);
                     translate([rail_x, servo_cy - servo_ear_pitch / 2 - 3.5, servo_plate_z])
                         cube([2.6, 4.0, servo_plate_t]);
                 }
@@ -277,11 +284,21 @@ module open_carrier() {
             // 7. LEGO Technic Bars: half-height (3.9mm) for front/rear inner bars, full (7.8mm) for side lugs
             half_lug_z_bot = lug_z_top - technic_half_h;
 
-            // Front inner half-height bar at Y = +40 flush between the left/right side walls
-            translate([-main_w / 2 + wall_t / 2, 5 * technic_pitch - technic_lug_od / 2, half_lug_z_bot])
+            // Front 5-hole half-height bar at Y = +48 flush between the left/right side walls
+            translate([-main_w / 2 + wall_t / 2, 6 * technic_pitch - technic_lug_od / 2, half_lug_z_bot])
                 cube([main_w - wall_t, technic_lug_od, technic_half_h]);
 
-            // Rear inner half-height bar at Y = -48 flush between the left/right side walls
+            // Individual [±2, 5] turbine-mount lugs at Y = +40 tied forward into the Y = +48 bar (center open)
+            for (gx = [-2, 2]) {
+                hull() {
+                    translate([gx * technic_pitch, 5 * technic_pitch, half_lug_z_bot])
+                        cylinder(h = technic_half_h, d = technic_lug_od);
+                    translate([gx * technic_pitch, 6 * technic_pitch, half_lug_z_bot])
+                        cylinder(h = technic_half_h, d = technic_lug_od);
+                }
+            }
+
+            // Rear 5-hole half-height bar at Y = -48 flush between the left/right side walls
             translate([-main_w / 2 + wall_t / 2, -6 * technic_pitch - technic_lug_od / 2, half_lug_z_bot])
                 cube([main_w - wall_t, technic_lug_od, technic_half_h]);
 
