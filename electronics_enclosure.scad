@@ -18,6 +18,7 @@ technic_cbore_d = 6.35;       // Collar recess diameter
 technic_cbore_h = 0.85;       // Collar recess depth
 technic_lug_od = 9.6;
 technic_beam_h = 7.8;         // 1.0 LEGO Technic beam height
+technic_half_h = technic_beam_h / 2; // 0.5 LEGO Technic half-height bar (3.9 mm)
 
 // Primary under-turbine lugs (matching turbine.scad inner/center lugs)
 inner_technic_grid = [
@@ -163,9 +164,17 @@ module open_carrier() {
                     cube([wall_t, main_l - 6.0, side_wall_h]);
             }
 
-            // 2. Front electronics shelf (+Y)
+            // 2. Front electronics shelf (+Y) + left/right side walls
             translate([0, (shelf_y0 + shelf_y1) / 2, 0])
                 rounded_plate(shelf_w, shelf_y1 - shelf_y0 + 6.0, floor_t, r = 2.5);
+            for (sx = [-1, 1]) {
+                translate([
+                    sx > 0 ? (shelf_w / 2 - wall_t) : (-shelf_w / 2),
+                    shelf_y0 - 2.0,
+                    0
+                ])
+                    cube([wall_t, shelf_y1 - shelf_y0 + 2.0, 8.0]);
+            }
 
             // 3. Minimal battery corner stops (centered at X = 0, Y = -4)
             for (sx = [-1, 1]) {
@@ -212,21 +221,23 @@ module open_carrier() {
             translate([tof_cx - tof_w / 2, tof_front_y - tof_t - 1.5, floor_t - 0.1])
                 cube([tof_w, 1.5, 5.0]);
 
-            // 7. Regular LEGO Technic Bars (7.8mm tall, open on BOTH top and bottom)
-            // Front inner bar at Y = +40 connecting [-2, 5], [2, 5] to the left/right side walls
+            // 7. LEGO Technic Bars: half-height (3.9mm) for front/rear inner bars, full (7.8mm) for side lugs
+            half_lug_z_bot = lug_z_top - technic_half_h;
+
+            // Front inner half-height bar at Y = +40 connecting [-2, 5], [2, 5] to the left/right side walls
             hull() {
-                translate([-main_w / 2 + wall_t / 2, 5 * technic_pitch, lug_z_bot])
-                    cylinder(h = technic_beam_h, d = technic_lug_od);
-                translate([main_w / 2 - wall_t / 2, 5 * technic_pitch, lug_z_bot])
-                    cylinder(h = technic_beam_h, d = technic_lug_od);
+                translate([-main_w / 2 + wall_t / 2, 5 * technic_pitch, half_lug_z_bot])
+                    cylinder(h = technic_half_h, d = technic_lug_od);
+                translate([main_w / 2 - wall_t / 2, 5 * technic_pitch, half_lug_z_bot])
+                    cylinder(h = technic_half_h, d = technic_lug_od);
             }
 
-            // Rear inner bar at Y = -48 connecting [0, -6] to the left/right side walls
+            // Rear inner half-height bar at Y = -48 connecting [0, -6] to the left/right side walls
             hull() {
-                translate([-main_w / 2 + wall_t / 2, -6 * technic_pitch, lug_z_bot])
-                    cylinder(h = technic_beam_h, d = technic_lug_od);
-                translate([main_w / 2 - wall_t / 2, -6 * technic_pitch, lug_z_bot])
-                    cylinder(h = technic_beam_h, d = technic_lug_od);
+                translate([-main_w / 2 + wall_t / 2, -6 * technic_pitch, half_lug_z_bot])
+                    cylinder(h = technic_half_h, d = technic_lug_od);
+                translate([main_w / 2 - wall_t / 2, -6 * technic_pitch, half_lug_z_bot])
+                    cylinder(h = technic_half_h, d = technic_lug_od);
             }
 
             // Side Technic bars at [±5, 6] and [±5, -3] extending horizontally from side walls
@@ -267,9 +278,13 @@ module open_carrier() {
                 cube([20.0, 7.0, floor_t + 1.0]);
         }
 
+        // USB-C access cutout in left front-shelf side wall for ESP32-C3
+        translate([-shelf_w / 2 - 0.5, esp_cy - 5.5, floor_t + 0.5])
+            cube([wall_t + 1.0, 11.0, 8.0]);
+
         // LEGO Technic Pin Bores & Counterbores
         for (g = inner_technic_grid) {
-            technic_lug_bore(g[0], g[1], lug_z_bot, technic_beam_h);
+            technic_lug_bore(g[0], g[1], lug_z_top - technic_half_h, technic_half_h);
         }
         if (use_side_technic_arms) {
             for (g = side_technic_grid) {
