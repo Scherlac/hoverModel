@@ -65,16 +65,18 @@ tof_t = 3.5 + fit_tol;
 
 // --- Open-Frame Carrier Envelope (Fits between ski plates: X in [-33.5, +33.5] mm) ---
 floor_t = 1.6;
-rail_h = 4.0;                 // Low retaining lip height (minimal restriction, easy access)
+wall_t = 1.8;
+rail_h = 4.0;                 // Low internal retaining lip height (minimal restriction)
 rail_t = 1.6;
-mount_top_z = 19.2;           // Top of Technic lugs (clears 16 mm battery below turbine)
+mount_top_z = 19.6;           // Top of Technic bars (11.8mm below + 7.8mm Technic = 19.6mm)
+side_wall_h = mount_top_z;    // Left & right side walls reach Technic bar top
 
 // Centered Battery (X = 0, Y = -4 -> spans Y in [-41.9, +33.9], clearing Y=+40 & Y=-48 lugs)
 bat_cx = 0.0;
 bat_cy = -4.0;
 
-// Side ESC shelf (left of battery, X = -25.0, Y = +8)
-esc_cx = -25.0;
+// Side ESC shelf (left of battery, X = -24.2, Y = +8)
+esc_cx = -24.2;
 esc_cy = 8.0;
 
 // Front electronics shelf (+Y in front of [±2, 5] lugs at Y = +40)
@@ -142,7 +144,7 @@ module corner_stop(x, y, sx, sy, arm = 5.0, h = rail_h, t = rail_t) {
 module open_carrier() {
     lug_z_top = mount_top_z;
     lug_z_bot = lug_z_top - technic_beam_h;
-    main_w = 64.0;
+    main_w = 65.0;
     main_l = 96.0; // Y in [-48, +48]
 
     difference() {
@@ -150,6 +152,16 @@ module open_carrier() {
             // 1. Main open floor plate under turbine (centered)
             translate([0, 0, 0])
                 rounded_plate(main_w, main_l, floor_t, r = 3.0);
+
+            // 1b. Left and Right Outer Side Walls (full length of main carrier)
+            for (sx = [-1, 1]) {
+                translate([
+                    sx > 0 ? (main_w / 2 - wall_t) : (-main_w / 2),
+                    -main_l / 2 + 3.0,
+                    0
+                ])
+                    cube([wall_t, main_l - 6.0, side_wall_h]);
+            }
 
             // 2. Front electronics shelf (+Y)
             translate([0, (shelf_y0 + shelf_y1) / 2, 0])
@@ -200,26 +212,33 @@ module open_carrier() {
             translate([tof_cx - tof_w / 2, tof_front_y - tof_t - 1.5, floor_t - 0.1])
                 cube([tof_w, 1.5, 5.0]);
 
-            // 7. Vertical Technic Pillars & Lugs (aligned with turbine.scad)
-            for (g = inner_technic_grid) {
-                px = g[0] * technic_pitch;
-                py = g[1] * technic_pitch;
-                ax = min(max(px, -main_w / 2 + 5), main_w / 2 - 5);
-                ay = min(max(py, -main_l / 2 + 5), main_l / 2 - 5);
-                translate([px, py, 0])
-                    cylinder(h = lug_z_bot + 0.1, d = technic_lug_od);
-                technic_lug_solid(g[0], g[1], lug_z_bot, technic_beam_h, ax, ay);
+            // 7. Regular LEGO Technic Bars (7.8mm tall, open on BOTH top and bottom)
+            // Front inner bar at Y = +40 connecting [-2, 5], [2, 5] to the left/right side walls
+            hull() {
+                translate([-main_w / 2 + wall_t / 2, 5 * technic_pitch, lug_z_bot])
+                    cylinder(h = technic_beam_h, d = technic_lug_od);
+                translate([main_w / 2 - wall_t / 2, 5 * technic_pitch, lug_z_bot])
+                    cylinder(h = technic_beam_h, d = technic_lug_od);
             }
 
+            // Rear inner bar at Y = -48 connecting [0, -6] to the left/right side walls
+            hull() {
+                translate([-main_w / 2 + wall_t / 2, -6 * technic_pitch, lug_z_bot])
+                    cylinder(h = technic_beam_h, d = technic_lug_od);
+                translate([main_w / 2 - wall_t / 2, -6 * technic_pitch, lug_z_bot])
+                    cylinder(h = technic_beam_h, d = technic_lug_od);
+            }
+
+            // Side Technic bars at [±5, 6] and [±5, -3] extending horizontally from side walls
+            // Open on both top and bottom so pins connect to both ski plate and turbine
             if (use_side_technic_arms) {
                 for (g = side_technic_grid) {
                     px = g[0] * technic_pitch;
                     py = g[1] * technic_pitch;
-                    ax = (g[0] > 0) ? (main_w / 2 - 4) : (-main_w / 2 + 4);
-                    ay = py;
+                    ax = (g[0] > 0) ? (main_w / 2 - wall_t / 2) : (-main_w / 2 + wall_t / 2);
                     hull() {
-                        translate([ax, ay, 0])
-                            cylinder(h = floor_t + 1.5, d = technic_lug_od);
+                        translate([ax, py, lug_z_bot])
+                            cylinder(h = technic_beam_h, d = technic_lug_od);
                         translate([px, py, lug_z_bot])
                             cylinder(h = technic_beam_h, d = technic_lug_od);
                     }
