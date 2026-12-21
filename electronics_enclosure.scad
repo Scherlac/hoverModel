@@ -1,14 +1,15 @@
 // ==========================================
-// Under-Turbine Electronics Enclosure & Component Fixture
-// Houses: Battery, 20A ESC, ESP32-C3 OLED, GY-BMI160, TOF200C-VL53L0X
+// Under-Turbine Open-Frame Electronics Carrier & Fixture
+// Houses: Centered Battery, Side 20A ESC, Front ESP32-C3 OLED + GY-BMI160,
+//         and Forward-Facing (+Y) TOF200C-VL53L0X Laser Sensor
 // (Servo and Motor are in separate compartments)
 // Mounts below `turbine.scad` using the same LEGO Technic pin grid.
 // ==========================================
 
 // --- Render Mode ---
-// Options: "tray", "lid", "assembly", "print"
-part_to_render = "tray";
-show_ghost_components = true; // Set false before exporting STL for print
+// Options: "carrier", "print" (open-frame single-piece print, no lid)
+part_to_render = "carrier";
+show_ghost_components = false; // Set true to preview component placement in OpenSCAD
 
 // --- LEGO Technic Mounting Grid (Synchronized with turbine.scad) ---
 technic_pitch = 8.0;
@@ -25,7 +26,7 @@ inner_technic_grid = [
     [ 0, -6]    // (  0, -48)
 ];
 
-// Optional side-arm lugs sharing the ski-plate pin locations
+// Side-arm lugs sharing the ski-plate pin locations
 use_side_technic_arms = true;
 side_technic_grid = [
     [ 5,  6],   // (+40, +48)
@@ -35,55 +36,69 @@ side_technic_grid = [
 ];
 
 // --- Component Dimensions (mm, from docs/components.md & battery_command_report.md) ---
-fit_tol = 0.4; // 3D-print clearance per side
+fit_tol = 0.4;
 
-// 1. LiPo Battery (75 x 34 x 16 mm)
+// 1. LiPo Battery (75 x 34 x 16 mm) - Centered for mass balance
 bat_l = 75.0 + 2 * fit_tol;
 bat_w = 34.0 + 2 * fit_tol;
-bat_h = 16.0 + fit_tol;
+bat_h = 16.0;
 
-// 2. 20A Brushless ESC (23.5 x 12 x 5 mm)
+// 2. 20A Brushless ESC (23.5 x 12 x 5 mm) - Side rail
 esc_l = 23.5 + 2 * fit_tol;
 esc_w = 12.0 + 2 * fit_tol;
-esc_h = 5.5 + fit_tol;
+esc_h = 5.0;
 
-// 3. SX ESP32-C3 0.42" OLED SuperMini (~22.5 x 18 x 6 mm)
-esp_l = 23.0 + 2 * fit_tol;
-esp_w = 18.2 + 2 * fit_tol;
-esp_h = 6.5 + fit_tol;
+// 3. SX ESP32-C3 0.42" OLED SuperMini (~22.5 x 18 x 6 mm) - Front shelf
+esp_l = 22.5 + 2 * fit_tol;
+esp_w = 18.0 + 2 * fit_tol;
+esp_h = 6.0;
 
-// 4. GY-BMI160 6DOF IMU (~18 x 13 x 3 mm)
-gyro_l = 18.2 + 2 * fit_tol;
-gyro_w = 13.2 + 2 * fit_tol;
-gyro_h = 3.5 + fit_tol;
+// 4. GY-BMI160 6DOF IMU (~18 x 13 x 3 mm) - Front shelf beside ESP32
+gyro_l = 18.0 + 2 * fit_tol;
+gyro_w = 13.0 + 2 * fit_tol;
+gyro_h = 3.0;
 
-// 5. TOF200C-VL53L0X Laser Distance Sensor (~20 x 13 x 3.5 mm)
-tof_l = 20.2 + 2 * fit_tol;
-tof_w = 13.2 + 2 * fit_tol;
-tof_h = 4.0 + fit_tol;
+// 5. TOF200C-VL53L0X Laser Distance Sensor (~20 x 13 x 3.5 mm) - Vertical at front (+Y)
+tof_w = 20.0 + 2 * fit_tol;
+tof_h = 13.0 + 2 * fit_tol;
+tof_t = 3.5 + fit_tol;
 
-// --- Enclosure Envelope (Fits between ski plates: X in [-33.5, +33.5] mm) ---
-wall_t = 1.6;
+// --- Open-Frame Carrier Envelope (Fits between ski plates: X in [-33.5, +33.5] mm) ---
 floor_t = 1.6;
-divider_t = 1.2;
+rail_h = 4.0;                 // Low retaining lip height (minimal restriction, easy access)
+rail_t = 1.6;
+mount_top_z = 19.2;           // Top of Technic lugs (clears 16 mm battery below turbine)
 
-// Outer box dimensions (66 mm wide clears ski plates at X = ±33.5 mm)
-box_w = 66.0;
-box_l = 106.0;
-box_y_center = 0.0;
-box_h = floor_t + bat_h + 2.0; // 19.6 mm total tray height (fits under 21 mm turbine clearance)
-lid_t = 1.6;
+// Centered Battery (X = 0, Y = -4 -> spans Y in [-41.9, +33.9], clearing Y=+40 & Y=-48 lugs)
+bat_cx = 0.0;
+bat_cy = -4.0;
 
-// Main battery bay shifted right to X = +6.5 to open a 19.3 mm left electronics bay
-bat_cx = 6.5;
-bat_cy = 5.0;
+// Side ESC shelf (left of battery, X = -25.0, Y = +8)
+esc_cx = -25.0;
+esc_cy = 8.0;
+
+// Front electronics shelf (+Y in front of [±2, 5] lugs at Y = +40)
+shelf_y0 = 45.5;
+shelf_y1 = 71.0;
+shelf_w = 48.0;
+
+// ESP32-C3 OLED (front-left on shelf, USB-C facing -X) & GY-BMI160 (front-right)
+esp_cx = -8.0;
+esp_cy = 57.5;
+
+gyro_cx = 13.0;
+gyro_cy = 57.5;
+
+// Vertical front-facing (+Y) TOF200C-VL53L0X bracket at front nose
+tof_cx = 0.0;
+tof_front_y = shelf_y1;
 
 $fn = 48;
 
 // ==========================================
 // Helper Modules
 // ==========================================
-module rounded_box(w, l, h, r = 2.0) {
+module rounded_plate(w, l, h, r = 2.5) {
     hull() {
         for (sx = [-1, 1]) {
             for (sy = [-1, 1]) {
@@ -116,97 +131,124 @@ module technic_lug_bore(gx, gy, z_bot, h) {
         cylinder(h = technic_cbore_h + 0.2, d = technic_cbore_d);
 }
 
-// ==========================================
-// Component Coordinates (Relative to Enclosure Origin)
-// ==========================================
-// Battery: X in [-10.9, +23.9], Y in [-32.9, +42.9]
-// Left bay (X in [-31.4, -12.1], 19.3 mm wide): ESP32-C3 OLED (rear) & 20A ESC (front)
-// Front-right bay (Y in [-51.4, -34.1]): TOF200C-VL53L0X (-Y facing) & GY-BMI160
+// Low corner/edge stop (keeps component registered without enclosing walls)
+module corner_stop(x, y, sx, sy, arm = 5.0, h = rail_h, t = rail_t) {
+    translate([x - (sx < 0 ? t : 0), y - (sy < 0 ? arm : 0), floor_t - 0.1])
+        cube([t, arm, h + 0.1]);
+    translate([x - (sx < 0 ? arm : 0), y - (sy < 0 ? t : 0), floor_t - 0.1])
+        cube([arm, t, h + 0.1]);
+}
 
-esp_cx = -21.7;
-esp_cy = 24.0;
-
-esc_cx = -21.7;
-esc_cy = -6.0;
-
-gyro_cx = -21.7;
-gyro_cy = -32.0;
-
-tof_cx = 16.0;
-tof_cy = -42.5;
-
-module enclosure_tray() {
-    lug_z_top = box_h;
+module open_carrier() {
+    lug_z_top = mount_top_z;
     lug_z_bot = lug_z_top - technic_beam_h;
+    main_w = 64.0;
+    main_l = 96.0; // Y in [-48, +48]
 
     difference() {
         union() {
-            // Main outer shell
-            translate([0, box_y_center, 0])
-                rounded_box(box_w, box_l, box_h, r = 3.0);
+            // 1. Main open floor plate under turbine (centered)
+            translate([0, 0, 0])
+                rounded_plate(main_w, main_l, floor_t, r = 3.0);
 
-            // Inner Technic lugs (aligned to turbine.scad [-2,5], [2,5], [0,-6])
+            // 2. Front electronics shelf (+Y)
+            translate([0, (shelf_y0 + shelf_y1) / 2, 0])
+                rounded_plate(shelf_w, shelf_y1 - shelf_y0 + 6.0, floor_t, r = 2.5);
+
+            // 3. Minimal battery corner stops (centered at X = 0, Y = -4)
+            for (sx = [-1, 1]) {
+                for (sy = [-1, 1]) {
+                    corner_stop(
+                        bat_cx + sx * (bat_w / 2 + rail_t * 0.5),
+                        bat_cy + sy * (bat_l / 2 + rail_t * 0.5),
+                        sx, sy, arm = 8.0, h = 5.0, t = rail_t
+                    );
+                }
+            }
+
+            // 4. Minimal ESC side rail stops (X = -25.0, Y = +8)
+            translate([esc_cx - esc_w / 2 - rail_t, esc_cy - esc_l / 2, floor_t - 0.1])
+                cube([rail_t, esc_l, rail_h + 0.1]);
+            for (sy = [-1, 1]) {
+                translate([esc_cx - esc_w / 2, esc_cy + sy * (esc_l / 2) - (sy < 0 ? rail_t : 0), floor_t - 0.1])
+                    cube([esc_w, rail_t, rail_h + 0.1]);
+            }
+
+            // 5. Minimal front shelf stops for ESP32-C3 OLED & GY-BMI160
+            // Rear/side stops only so USB-C (-X) and wiring stay completely open
+            translate([esp_cx + esp_l / 2, esp_cy - esp_w / 2, floor_t - 0.1])
+                cube([rail_t, esp_w, 3.0]);
+            translate([esp_cx - esp_l / 2, esp_cy - esp_w / 2 - rail_t, floor_t - 0.1])
+                cube([esp_l, rail_t, 3.0]);
+
+            translate([gyro_cx + gyro_w / 2, gyro_cy - gyro_l / 2, floor_t - 0.1])
+                cube([rail_t, gyro_l, 2.5]);
+            translate([gyro_cx - gyro_w / 2, gyro_cy - gyro_l / 2 - rail_t, floor_t - 0.1])
+                cube([gyro_w, rail_t, 2.5]);
+
+            // 6. Vertical forward-looking (+Y) TOF200C-VL53L0X bracket at front nose
+            // Two low vertical side posts holding the PCB upright facing +Y
+            for (sx = [-1, 1]) {
+                translate([
+                    tof_cx + sx * (tof_w / 2 - 2.0) - (sx < 0 ? 3.2 : 0),
+                    tof_front_y - tof_t - 1.5,
+                    floor_t - 0.1
+                ])
+                    cube([3.2, tof_t + 3.0, tof_h + 1.5]);
+            }
+            // Rear backing lip behind TOF PCB
+            translate([tof_cx - tof_w / 2, tof_front_y - tof_t - 1.5, floor_t - 0.1])
+                cube([tof_w, 1.5, 5.0]);
+
+            // 7. Vertical Technic Pillars & Lugs (aligned with turbine.scad)
             for (g = inner_technic_grid) {
-                ax = min(max(g[0] * technic_pitch, -box_w / 2 + 5), box_w / 2 - 5);
-                ay = min(max(g[1] * technic_pitch, -box_l / 2 + 5), box_l / 2 - 5);
+                px = g[0] * technic_pitch;
+                py = g[1] * technic_pitch;
+                ax = min(max(px, -main_w / 2 + 5), main_w / 2 - 5);
+                ay = min(max(py, -main_l / 2 + 5), main_l / 2 - 5);
+                translate([px, py, 0])
+                    cylinder(h = lug_z_bot + 0.1, d = technic_lug_od);
                 technic_lug_solid(g[0], g[1], lug_z_bot, technic_beam_h, ax, ay);
             }
 
-            // Optional side Technic arms (aligned to ski-plate pins at [±5, 6], [±5, -3])
             if (use_side_technic_arms) {
                 for (g = side_technic_grid) {
-                    ax = (g[0] > 0) ? (box_w / 2 - 4) : (-box_w / 2 + 4);
-                    ay = g[1] * technic_pitch;
-                    technic_lug_solid(g[0], g[1], lug_z_bot, technic_beam_h, ax, ay);
+                    px = g[0] * technic_pitch;
+                    py = g[1] * technic_pitch;
+                    ax = (g[0] > 0) ? (main_w / 2 - 4) : (-main_w / 2 + 4);
+                    ay = py;
+                    hull() {
+                        translate([ax, ay, 0])
+                            cylinder(h = floor_t + 1.5, d = technic_lug_od);
+                        translate([px, py, lug_z_bot])
+                            cylinder(h = technic_beam_h, d = technic_lug_od);
+                    }
                 }
             }
         }
 
-        // 1. Main Battery Compartment
-        translate([bat_cx - bat_w / 2, bat_cy - bat_l / 2, floor_t])
-            cube([bat_w, bat_l, box_h + 1]);
+        // TOF200C PCB vertical retention slot (open at top & front +Y optical face)
+        translate([tof_cx - tof_w / 2, tof_front_y - tof_t, floor_t])
+            cube([tof_w, tof_t, tof_h + 2.0]);
+        // Clear optical window in front of TOF sensor
+        translate([tof_cx - 7.5, tof_front_y - 0.5, floor_t + 2.0])
+            cube([15.0, 4.0, tof_h + 2.0]);
 
-        // Battery XT60 & balance lead exit notch at rear (+Y)
-        translate([bat_cx - 10.0, bat_cy + bat_l / 2 - 1.0, floor_t + 4.0])
-            cube([20.0, 12.0, box_h]);
-
-        // 2. 20A Brushless ESC Pocket (Left Bay, ventilated)
-        translate([esc_cx - esc_w / 2, esc_cy - esc_l / 2, floor_t + 3.0])
-            cube([esc_w, esc_l, box_h + 1]);
-        // ESC cooling slots through floor & side wall
-        for (dy = [-6, 0, 6]) {
-            translate([esc_cx - 3.5, esc_cy + dy - 1.2, -0.5])
-                cube([7.0, 2.4, floor_t + 4.0]);
+        // Battery zip-tie / Velcro strap slots through floor
+        for (sy = [-22, 18]) {
+            for (sx = [-1, 1]) {
+                translate([bat_cx + sx * (bat_w / 2 + 2.5) - 1.5, bat_cy + sy - 4.0, -0.5])
+                    cube([3.0, 8.0, floor_t + 1.0]);
+            }
         }
-        // Wire channel from ESC to turbine motor wire slot (-Y)
-        translate([esc_cx - 3.0, -box_l / 2 - 1.0, floor_t + 6.0])
-            cube([6.0, 35.0, box_h]);
 
-        // 3. GY-BMI160 6DOF IMU Pad (Left-Front Bay, flat & axis-aligned)
-        translate([gyro_cx - gyro_w / 2, gyro_cy - gyro_l / 2, floor_t + 4.0])
-            cube([gyro_w, gyro_l, box_h + 1]);
+        // Weight-reduction / ventilation cutouts in floor
+        for (sy = [-16, 0, 12]) {
+            translate([bat_cx - 10.0, bat_cy + sy - 3.5, -0.5])
+                cube([20.0, 7.0, floor_t + 1.0]);
+        }
 
-        // 4. ESP32-C3 OLED SuperMini Cradle (Left-Rear Bay)
-        translate([esp_cx - esp_w / 2, esp_cy - esp_l / 2, floor_t + 4.0])
-            cube([esp_w, esp_l, box_h + 1]);
-        // USB-C access port on left outer wall
-        translate([-box_w / 2 - 1.0, esp_cy - 5.5, floor_t + 5.0])
-            cube([wall_t + 5.0, 11.0, 6.0]);
-
-        // 5. TOF200C-VL53L0X Laser Sensor Bay (Front-Right Nose, -Y facing)
-        translate([tof_cx - tof_l / 2, tof_cy - tof_w / 2, floor_t + 4.0])
-            cube([tof_l, tof_w, box_h + 1]);
-        // Unobstructed optical window facing forward (-Y)
-        translate([tof_cx - 7.0, -box_l / 2 - 1.0, floor_t + 5.0])
-            cube([14.0, wall_t + 6.0, 8.0]);
-
-        // Internal wire routing channels between bays
-        translate([-25.0, 0.0, floor_t + 7.0])
-            cube([50.0, 5.0, box_h]);
-        translate([-25.0, -28.0, floor_t + 7.0])
-            cube([50.0, 5.0, box_h]);
-
-        // 6. LEGO Technic Pin Bores & Counterbores
+        // LEGO Technic Pin Bores & Counterbores
         for (g = inner_technic_grid) {
             technic_lug_bore(g[0], g[1], lug_z_bot, technic_beam_h);
         }
@@ -218,69 +260,33 @@ module enclosure_tray() {
     }
 }
 
-module enclosure_lid() {
-    difference() {
-        translate([0, box_y_center, 0])
-            rounded_box(box_w, box_l, lid_t, r = 3.0);
-
-        // OLED viewing window over ESP32-C3
-        translate([esp_cx - 6.0, esp_cy - 7.0, -0.5])
-            cube([12.0, 14.0, lid_t + 1.0]);
-
-        // ESC ventilation slots
-        for (dy = [-6, 0, 6]) {
-            translate([esc_cx - 4.0, esc_cy + dy - 1.0, -0.5])
-                cube([8.0, 2.0, lid_t + 1.0]);
-        }
-
-        // Clearances for inner Technic pin heads
-        for (g = inner_technic_grid) {
-            px = g[0] * technic_pitch;
-            py = g[1] * technic_pitch;
-            translate([px, py, -0.5])
-                cylinder(h = lid_t + 1.0, d = technic_lug_od + 0.6);
-        }
-    }
-}
-
 module ghost_components() {
-    // Battery
+    // Centered Battery (75 x 34 x 16 mm)
     color("DodgerBlue", 0.35)
         translate([bat_cx - 17.0, bat_cy - 37.5, floor_t])
             cube([34.0, 75.0, 16.0]);
-    // 20A ESC
-    color("Orange", 0.5)
-        translate([esc_cx - 6.0, esc_cy - 11.75, floor_t + 3.0])
+    // 20A ESC (12 x 23.5 x 5 mm) on side shelf
+    color("Orange", 0.6)
+        translate([esc_cx - 6.0, esc_cy - 11.75, floor_t])
             cube([12.0, 23.5, 5.0]);
-    // GY-BMI160
-    color("LimeGreen", 0.5)
-        translate([gyro_cx - 6.5, gyro_cy - 9.0, floor_t + 4.0])
+    // ESP32-C3 OLED (22.5 x 18 x 6 mm) on front shelf
+    color("Crimson", 0.6)
+        translate([esp_cx - 11.25, esp_cy - 9.0, floor_t])
+            cube([22.5, 18.0, 6.0]);
+    // GY-BMI160 (13 x 18 x 3 mm) on front shelf
+    color("LimeGreen", 0.6)
+        translate([gyro_cx - 6.5, gyro_cy - 9.0, floor_t])
             cube([13.0, 18.0, 3.0]);
-    // ESP32-C3 OLED
-    color("Crimson", 0.5)
-        translate([esp_cx - 9.0, esp_cy - 11.25, floor_t + 4.0])
-            cube([18.0, 22.5, 6.0]);
-    // TOF200C-VL53L0X
-    color("Gold", 0.5)
-        translate([tof_cx - 10.0, tof_cy - 6.5, floor_t + 4.0])
-            cube([20.0, 13.0, 3.5]);
+    // TOF200C-VL53L0X (20 x 3.5 x 13 mm) upright facing +Y
+    color("Gold", 0.7)
+        translate([tof_cx - 10.0, tof_front_y - 3.5, floor_t])
+            cube([20.0, 3.5, 13.0]);
 }
 
 // ==========================================
 // Render Selection
 // ==========================================
-if (part_to_render == "tray") {
-    enclosure_tray();
-    if (show_ghost_components) ghost_components();
-} else if (part_to_render == "lid") {
-    enclosure_lid();
-} else if (part_to_render == "print") {
-    enclosure_tray();
-    translate([box_w + 10, 0, 0])
-        enclosure_lid();
-} else {
-    enclosure_tray();
-    translate([0, 0, box_h + 0.2])
-        enclosure_lid();
-    if (show_ghost_components) ghost_components();
+open_carrier();
+if (show_ghost_components) {
+    ghost_components();
 }
