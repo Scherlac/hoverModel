@@ -82,9 +82,11 @@ servo_shaft_y = servo_cy - (20.0 / 2 - servo_shaft_offset); // -71.0 mm
 rudder_vane_x = 21.1;         // Matches rear blower port centers
 rudder_chord = 18.0;          // Vane chord length along -Y
 rudder_thick = 2.0;           // Max airfoil vane thickness
-rudder_vane_h = 20.0;         // Vertical vane height spanning rear exhaust stream
+rudder_vane_h = 22.0;         // Vertical vane height spanning rear exhaust stream
 rudder_arm_t = 2.4;           // Horizontal yoke arm thickness
 rudder_hub_od = 8.4;          // Servo horn / spline hub OD
+rudder_hub_h = 5.4;           // Total hub height
+rudder_spline_h = 3.4;        // 28T spline engagement depth from bottom (z = 0)
 rudder_spline_teeth = 28;     // NEEBRC NB-S003 28T horn gear spline
 rudder_spline_od = 3.90 + 0.12; // Φ3.90 mm outer diameter + 0.12 mm print clearance
 rudder_spline_id = rudder_spline_od - 0.45; // Root diameter of 28T spline
@@ -169,6 +171,8 @@ module corner_stop(x, y, sx, sy, arm = 5.0, h = rail_h, t = rail_t) {
 module open_carrier() {
     lug_z_top = mount_top_z;
     lug_z_bot = lug_z_top - technic_beam_h;
+    servo_plate_z = 16.2;
+    servo_plate_t = lug_z_top - servo_plate_z; // 3.4 mm thick, flush with top (19.6 mm)
     main_w = 49.0; // Clears 1-step inward ski plates at X = ±25.5 mm
     main_l = 96.0; // Y in [-48, +48]
 
@@ -243,26 +247,26 @@ module open_carrier() {
                 cube([tof_w, 1.5, 5.0]);
 
             // 6b. Lightweight Rear NEEBRC NB-S003 Servo Truss (-Y, centered at X = 0, Y = -66.0)
-            // Mechanically tied to BOTH the top rear Technic bar (z = 15.7..19.6) AND bottom floor (z = 0..1.6)
-            servo_plate_z = 15.7;
-            servo_plate_t = 3.9; // Flush with half-height rear Technic bar top (19.6 mm)
+            // Unobstructed bottom insertion: servo slides up from below until its mounting ears
+            // rest flush against the underside (z = 16.2) of the front & rear cross-bridges.
             for (sx = [-1, 1]) {
-                rail_x = sx > 0 ? (servo_w / 2) : (-servo_w / 2 - 2.6);
-                // Slim top mounting rail tied directly into top rear Technic bar (Y = -48)
+                rail_x = sx > 0 ? (servo_w / 2 + 0.2) : (-servo_w / 2 - 2.8);
+                // Slim top side rail tied into the top rear Technic bar (Y = -48)
                 translate([rail_x, servo_cy - servo_ear_pitch / 2 - 3.5, servo_plate_z])
                     cube([2.6, (-48.0) - (servo_cy - servo_ear_pitch / 2 - 3.5), servo_plate_t]);
-                // Slim bottom diagonal strut from carrier floor (Y = -48, z = 0) up to rear servo rail
+                // Diagonal support rod outside servo width (X = ±6.35..8.95 mm) from bottom floor (Y = -48, z = 0)
+                // to rear of servo frame (Y = -81.5, z = 16.2), leaving the center clear for bottom insertion
                 hull() {
                     translate([rail_x, -48.0 - 2.0, 0])
                         cube([2.6, 3.0, floor_t + 1.0]);
-                    translate([rail_x, servo_cy - servo_ear_pitch / 2 - 3.5, servo_plate_z - 1.5])
-                        cube([2.6, 4.0, 2.5]);
+                    translate([rail_x, servo_cy - servo_ear_pitch / 2 - 3.5, servo_plate_z])
+                        cube([2.6, 4.0, servo_plate_t]);
                 }
             }
-            // Cross-bridges at front/rear servo mounting ears (Y = -54 and Y = -78)
+            // Flush top cross-bridges at front/rear servo mounting ears (Y = -54 and Y = -78)
             for (sy = [-1, 1]) {
-                translate([-servo_w / 2 - 2.6, servo_cy + sy * (servo_ear_pitch / 2) - 2.8, servo_plate_z - 2.0])
-                    cube([servo_w + 5.2, 5.6, servo_plate_t + 2.0]);
+                translate([-servo_w / 2 - 2.8, servo_cy + sy * (servo_ear_pitch / 2) - 2.8, servo_plate_z])
+                    cube([servo_w + 5.6, 5.6, servo_plate_t]);
             }
 
             // 7. LEGO Technic Bars: half-height (3.9mm) for front/rear inner bars, full (7.8mm) for side lugs
@@ -327,11 +331,11 @@ module open_carrier() {
             cube([wall_t + 1.0, 11.0, 8.0]);
 
         // Servo body pocket (open top & bottom) & 2x M2 ear pilot holes
-        translate([-servo_w / 2, servo_cy - servo_l / 2, -0.5])
-            cube([servo_w, servo_l, mount_top_z + 1.0]);
+        translate([-servo_w / 2 - 0.2, servo_cy - servo_l / 2, -0.5])
+            cube([servo_w + 0.4, servo_l, mount_top_z + 1.0]);
         for (sy = [-1, 1]) {
-            translate([0, servo_cy + sy * (servo_ear_pitch / 2), servo_plate_z - 3.0])
-                cylinder(h = servo_plate_t + 4.0, d = servo_screw_d);
+            translate([0, servo_cy + sy * (servo_ear_pitch / 2), servo_plate_z - 0.5])
+                cylinder(h = servo_plate_t + 1.0, d = servo_screw_d);
         }
 
         // LEGO Technic Pin Bores & Counterbores
@@ -367,10 +371,17 @@ module ghost_components() {
     color("Gold", 0.7)
         translate([tof_cx - 10.0, tof_front_y - 3.5, floor_t])
             cube([20.0, 3.5, 13.0]);
-    // NEEBRC NB-S003 Servo (11.5 x 20 x 21.3 mm) at rear (-Y)
-    color("SlateGray", 0.7)
-        translate([-5.75, servo_cy - 10.0, 2.0])
-            cube([11.5, 20.0, 21.3]);
+    // NEEBRC NB-S003 Servo (11.5 x 20 x 21.3 mm) inserted from bottom, ears at z = 16.2 mm
+    color("SlateGray", 0.7) {
+        translate([-5.75, servo_cy - 10.0, 0.2])
+            cube([11.5, 20.0, 16.0]);
+        translate([-5.75, servo_cy - 14.0, 14.2])
+            cube([11.5, 28.0, 2.0]); // Mounting ears flush under cross-bridges
+        translate([-5.75, servo_cy - 10.0, 16.2])
+            cube([11.5, 20.0, 3.8]); // Upper gear case protruding through top opening
+        translate([0, servo_shaft_y, 20.0])
+            cylinder(h = 3.2, d = 3.90); // 28T Φ3.90 mm output spline
+    }
 }
 
 module spline_28t_cutout(h, teeth = rudder_spline_teeth, od = rudder_spline_od, id = rudder_spline_id) {
@@ -391,13 +402,15 @@ module steering_blade() {
     // Dual-vane steering rudder mounted to the NB-S003 28T (Φ3.90 mm) servo shaft.
     // Vanes sit at X = ±21.1 mm in the symmetrical rear blower exhaust jets.
     union() {
-        // Central servo horn hub with 28T spline + M2 center screw hole
+        // Central servo horn hub with bottom-open 28T spline + lead-in chamfer + M2 center screw hole
         difference() {
-            cylinder(h = rudder_arm_t + 3.0, d = rudder_hub_od);
+            cylinder(h = rudder_hub_h, d = rudder_hub_od);
+            translate([0, 0, -0.05])
+                spline_28t_cutout(h = rudder_spline_h + 0.05);
+            translate([0, 0, -0.05])
+                cylinder(h = 0.45, d1 = rudder_spline_od + 0.5, d2 = rudder_spline_od);
             translate([0, 0, -0.5])
-                spline_28t_cutout(h = rudder_arm_t + 2.5);
-            translate([0, 0, -0.5])
-                cylinder(h = rudder_arm_t + 4.0, d = 2.2);
+                cylinder(h = rudder_hub_h + 1.0, d = 2.2);
         }
 
         // Horizontal yoke arm bridging to both exhaust vanes
@@ -440,7 +453,7 @@ if (part_to_render == "carrier") {
         steering_blade();
 } else {
     open_carrier();
-    translate([0, servo_shaft_y, 24.0])
+    translate([0, servo_shaft_y, 20.0])
         steering_blade();
     if (show_ghost_components) ghost_components();
 }
