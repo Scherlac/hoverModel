@@ -340,6 +340,10 @@ module open_carrier() {
                 cube([20.0, 7.0, floor_t + 1.0]);
         }
 
+        // ESC natural ventilation window in left outer side wall (X = -main_w / 2)
+        translate([-main_w / 2 - 0.5, esc_cy - (esc_l - 4.0) / 2, floor_t + 2.5])
+            cube([wall_t + 1.0, esc_l - 4.0, side_wall_h - floor_t - 6.5]);
+
         // USB-C access cutout in left front-shelf side wall for ESP32-C3
         translate([-shelf_w / 2 - 0.5, esp_cy - 5.5, floor_t + 0.5])
             cube([wall_t + 1.0, 11.0, 8.0]);
@@ -463,7 +467,7 @@ if (part_to_render == "carrier") {
     steering_blade();
 } else if (part_to_render == "print") {
     open_carrier();
-    translate([55.0, -30.0, 0])
+    translate([75.0, 0.0, 0])
         steering_blade();
 } else {
     open_carrier();
