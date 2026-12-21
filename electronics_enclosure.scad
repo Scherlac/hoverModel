@@ -7,8 +7,8 @@
 // ==========================================
 
 // --- Render Mode ---
-// Options: "carrier", "print" (open-frame single-piece print, no lid)
-part_to_render = "carrier";
+// Options: "carrier", "rudder", "assembly", "print"
+part_to_render = "assembly";
 show_ghost_components = false; // Set true to preview component placement in OpenSCAD
 
 // --- LEGO Technic Mounting Grid (Synchronized with turbine.scad) ---
@@ -63,6 +63,25 @@ gyro_h = 3.0;
 tof_w = 20.0 + 2 * fit_tol;
 tof_h = 13.0 + 2 * fit_tol;
 tof_t = 3.5 + fit_tol;
+
+// 6. NEEBRC NB-S003 Micro Servo (20 x 11.5 x 21.3 mm) - Rear steering mount (-Y)
+servo_l = 20.0 + 2 * fit_tol;
+servo_w = 11.5 + 2 * fit_tol;
+servo_h = 21.3;
+servo_ear_pitch = 24.0;       // 2x M2 mounting holes center-to-center
+servo_screw_d = 1.8;          // Self-tapping M2 pilot hole
+servo_shaft_offset = 5.0;     // Output shaft offset from rear end of servo body
+servo_cy = -66.0;             // Servo center Y (shaft at Y = -71.0, behind Y = -48 lug)
+servo_shaft_y = servo_cy - (20.0 / 2 - servo_shaft_offset); // -71.0 mm
+
+// Steering Blade / Dual-Vane Rudder aligned to symmetrical rear nozzles (X = ±21.1 mm)
+rudder_vane_x = 21.1;         // Matches rear blower port centers
+rudder_chord = 18.0;          // Vane chord length along -Y
+rudder_thick = 2.0;           // Max airfoil vane thickness
+rudder_vane_h = 20.0;         // Vertical vane height spanning rear exhaust stream
+rudder_arm_t = 2.4;           // Horizontal yoke arm thickness
+rudder_hub_od = 8.4;          // Servo horn / spline hub OD
+rudder_hub_id = 4.6;          // Press-fit / screw-hub bore for NB-S003 spline adapter
 
 // --- Open-Frame Carrier Envelope (Fits between ski plates: X in [-33.5, +33.5] mm) ---
 floor_t = 1.6;
@@ -221,6 +240,22 @@ module open_carrier() {
             translate([tof_cx - tof_w / 2, tof_front_y - tof_t - 1.5, floor_t - 0.1])
                 cube([tof_w, 1.5, 5.0]);
 
+            // 6b. Rear NEEBRC NB-S003 Servo Mount (-Y, centered at X = 0, Y = -66.0)
+            // Twin side beams extending from rear carrier wall (Y = -48) to Y = -81
+            for (sx = [-1, 1]) {
+                translate([
+                    sx > 0 ? (servo_w / 2) : (-servo_w / 2 - 3.6),
+                    servo_cy - servo_ear_pitch / 2 - 4.0,
+                    0
+                ])
+                    cube([3.6, 36.0, 14.0]);
+            }
+            // Cross-bridges at front/rear servo mounting ears (Y = -54 and Y = -78)
+            for (sy = [-1, 1]) {
+                translate([-servo_w / 2 - 3.6, servo_cy + sy * (servo_ear_pitch / 2) - 3.0, 0])
+                    cube([servo_w + 7.2, 6.0, 14.0]);
+            }
+
             // 7. LEGO Technic Bars: half-height (3.9mm) for front/rear inner bars, full (7.8mm) for side lugs
             half_lug_z_bot = lug_z_top - technic_half_h;
 
@@ -282,6 +317,14 @@ module open_carrier() {
         translate([-shelf_w / 2 - 0.5, esp_cy - 5.5, floor_t + 0.5])
             cube([wall_t + 1.0, 11.0, 8.0]);
 
+        // Servo body pocket (open top & bottom for shaft/wires) & 2x M2 ear pilot holes
+        translate([-servo_w / 2, servo_cy - servo_l / 2, -0.5])
+            cube([servo_w, servo_l, 15.0]);
+        for (sy = [-1, 1]) {
+            translate([0, servo_cy + sy * (servo_ear_pitch / 2), 4.0])
+                cylinder(h = 11.0, d = servo_screw_d);
+        }
+
         // LEGO Technic Pin Bores & Counterbores
         for (g = inner_technic_grid) {
             technic_lug_bore(g[0], g[1], lug_z_top - technic_half_h, technic_half_h);
@@ -315,12 +358,64 @@ module ghost_components() {
     color("Gold", 0.7)
         translate([tof_cx - 10.0, tof_front_y - 3.5, floor_t])
             cube([20.0, 3.5, 13.0]);
+    // NEEBRC NB-S003 Servo (11.5 x 20 x 21.3 mm) at rear (-Y)
+    color("SlateGray", 0.7)
+        translate([-5.75, servo_cy - 10.0, 2.0])
+            cube([11.5, 20.0, 21.3]);
+}
+
+module steering_blade() {
+    // Dual-vane steering rudder mounted to the NB-S003 servo shaft.
+    // Vanes sit at X = ±21.1 mm in the symmetrical rear blower exhaust jets.
+    union() {
+        // Central servo horn hub
+        difference() {
+            cylinder(h = rudder_arm_t + 3.0, d = rudder_hub_od);
+            translate([0, 0, -0.5])
+                cylinder(h = rudder_arm_t + 4.0, d = rudder_hub_id);
+        }
+
+        // Horizontal yoke arm bridging to both exhaust vanes
+        hull() {
+            translate([-rudder_vane_x, 0, 0])
+                cylinder(h = rudder_arm_t, d = 5.0);
+            cylinder(h = rudder_arm_t, d = rudder_hub_od);
+        }
+        hull() {
+            translate([rudder_vane_x, 0, 0])
+                cylinder(h = rudder_arm_t, d = 5.0);
+            cylinder(h = rudder_arm_t, d = rudder_hub_od);
+        }
+
+        // Twin vertical airfoil vanes
+        for (sx = [-1, 1]) {
+            translate([sx * rudder_vane_x, 0, 0]) {
+                hull() {
+                    translate([0, 3.0, 0])
+                        cylinder(h = rudder_vane_h, d = rudder_thick);
+                    translate([0, -(rudder_chord - 3.0), 0])
+                        cylinder(h = rudder_vane_h, d = 0.9);
+                }
+            }
+        }
+    }
 }
 
 // ==========================================
 // Render Selection
 // ==========================================
-open_carrier();
-if (show_ghost_components) {
-    ghost_components();
+if (part_to_render == "carrier") {
+    open_carrier();
+    if (show_ghost_components) ghost_components();
+} else if (part_to_render == "rudder") {
+    steering_blade();
+} else if (part_to_render == "print") {
+    open_carrier();
+    translate([55.0, -30.0, 0])
+        steering_blade();
+} else {
+    open_carrier();
+    translate([0, servo_shaft_y, 24.0])
+        steering_blade();
+    if (show_ghost_components) ghost_components();
 }

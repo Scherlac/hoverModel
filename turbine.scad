@@ -173,12 +173,12 @@ technic_lid_h   = 3.6;        // Sleek low-profile Technic lug height on top lid
 //     [120, -25]  //  5:00 large outlet: [horizontal, vertical]
 // ];
 
-// Four Tangential Air Outlets Configuration: [angle_deg, flow_pct, horiz_yaw_deg, vert_pitch_deg, optional_stub_len]
+// Four Tangential Air Outlets Configuration: [angle_deg, flow_pct, horiz_yaw_deg, vert_pitch_deg, optional_stub_len, optional_nozzle_len]
 outlet_ports = [
-    [150, 15,  57.5, -90,  9.50],   // 10:00 small outlet -> left ski intake (-56, +12)
-    [ 30, 20, 175.0, -90, 10.00],   //  2:00 small outlet -> right ski intake (+56, +12)
-    [240, 35, 60, -5],   //  7:00 large outlet, 35% flow, [horizontal, vertical]
-    [300, 35, 120, -5]   //  5:00 large outlet, 35% flow, [horizontal, vertical]
+    [150, 15,  57.5, -90,  9.50],        // 10:00 small outlet -> left ski intake (-56, +12)
+    [ 30, 20, 175.0, -90, 10.00],        //  2:00 small outlet -> right ski intake (+56, +12)
+    [235, 35,  55.0,  -5,  4.50, 13.60], //  7:00 large rear outlet (symmetrical at X=-21.3, Y=-56.1)
+    [293, 35, 113.0,  -5,  4.50,  7.00]  //  5:00 large rear outlet (symmetrical at X=+21.0, Y=-56.1)
 ];
 
 port_weight_M = 1.0;
@@ -923,7 +923,7 @@ module housing_export_port(start_angle_deg, exit_angles, bore_d, is_outer, stub_
     }
 }
 
-module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer, stub_len = export_port_stub, outer_d = -1) {
+module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer, stub_len = export_port_stub, outer_d = -1, nozzle_len = nozzle_straight_len) {
     target_yaw   = exit_angles[0];
     target_pitch = exit_angles[1];
     port_yaw     = calc_port_yaw(target_yaw);
@@ -945,7 +945,7 @@ module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer, stub_l
                         yaw_end = rem_yaw,
                         pitch_end = target_pitch,
                         arc_len = arc_len,
-                        straight_len = nozzle_straight_len + (is_outer ? 0.1 : 1.6),
+                        straight_len = nozzle_len + (is_outer ? 0.1 : 1.6),
                         steps = 20,
                         segs = 36
                     );
@@ -981,10 +981,11 @@ module blower_housing_base(include_outer_lip = true) {
 
                 for (p = outlet_ports) {
                     stub_l = (len(p) > 4) ? p[4] : export_port_stub;
+                    noz_l  = (len(p) > 5) ? p[5] : nozzle_straight_len;
                     b_d = port_bore_d(p[1]);
                     o_d = port_outer_d(p[1], b_d);
                     housing_export_port(p[0], [p[2], p[3]], b_d, is_outer = true, stub_len = stub_l, outer_d = o_d);
-                    curved_outlet_pipe(p[0], [p[2], p[3]], b_d, is_outer = true, stub_len = stub_l, outer_d = o_d);
+                    curved_outlet_pipe(p[0], [p[2], p[3]], b_d, is_outer = true, stub_len = stub_l, outer_d = o_d, nozzle_len = noz_l);
                 }
             }
             // Cut connecting pipes flush at housing bottom (z = 0) for flat-bed 3D printing
@@ -1033,10 +1034,11 @@ module blower_housing_base(include_outer_lip = true) {
         // Outlet bores
         for (p = outlet_ports) {
             stub_l = (len(p) > 4) ? p[4] : export_port_stub;
+            noz_l  = (len(p) > 5) ? p[5] : nozzle_straight_len;
             b_d = port_bore_d(p[1]);
             o_d = port_outer_d(p[1], b_d);
             housing_export_port(p[0], [p[2], p[3]], b_d, is_outer = false, stub_len = stub_l, outer_d = o_d);
-            curved_outlet_pipe(p[0], [p[2], p[3]], b_d, is_outer = false, stub_len = stub_l, outer_d = o_d);
+            curved_outlet_pipe(p[0], [p[2], p[3]], b_d, is_outer = false, stub_len = stub_l, outer_d = o_d, nozzle_len = noz_l);
         }
     }
 }
