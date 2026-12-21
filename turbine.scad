@@ -175,8 +175,8 @@ technic_lid_h   = 3.6;        // Sleek low-profile Technic lug height on top lid
 
 // Four Tangential Air Outlets Configuration: [angle_deg, flow_pct, horiz_yaw_deg, vert_pitch_deg, optional_stub_len, optional_nozzle_len]
 outlet_ports = [
-    [150, 15,  57.5, -90,  9.50],        // 10:00 small outlet -> left ski intake (-56, +12)
-    [ 30, 20, 175.0, -90, 10.00],        //  2:00 small outlet -> right ski intake (+56, +12)
+    [150, 15,  46.0, -90,  2.00],        // 10:00 small outlet -> left ski intake (-48, +12, 1-LEGO inward)
+    [ 30, 20, 175.5, -90,  2.00],        //  2:00 small outlet -> right ski intake (+48, +12, 1-LEGO inward)
     [235, 35,  55.0,  -5,  4.50, 13.60], //  7:00 large rear outlet (symmetrical at X=-21.3, Y=-56.1)
     [293, 35, 113.0,  -5,  4.50,  7.00]  //  5:00 large rear outlet (symmetrical at X=+21.0, Y=-56.1)
 ];

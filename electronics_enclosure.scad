@@ -27,12 +27,16 @@ inner_technic_grid = [
     [ 0, -6]    // (  0, -48)
 ];
 
-// Side-arm lugs sharing the ski-plate pin locations
+// Side-arm lugs sharing the ski-plate pin locations (2-hole arms for 1-LEGO inward ski shift)
 use_side_technic_arms = true;
 side_technic_grid = [
+    [ 4,  6],   // (+32, +48)
     [ 5,  6],   // (+40, +48)
+    [-4,  6],   // (-32, +48)
     [-5,  6],   // (-40, +48)
+    [-4, -3],   // (-32, -24)
     [-5, -3],   // (-40, -24)
+    [ 4, -3],   // (+32, -24)
     [ 5, -3]    // (+40, -24)
 ];
 
@@ -81,9 +85,11 @@ rudder_thick = 2.0;           // Max airfoil vane thickness
 rudder_vane_h = 20.0;         // Vertical vane height spanning rear exhaust stream
 rudder_arm_t = 2.4;           // Horizontal yoke arm thickness
 rudder_hub_od = 8.4;          // Servo horn / spline hub OD
-rudder_hub_id = 4.6;          // Press-fit / screw-hub bore for NB-S003 spline adapter
+rudder_spline_teeth = 28;     // NEEBRC NB-S003 28T horn gear spline
+rudder_spline_od = 3.90 + 0.12; // Φ3.90 mm outer diameter + 0.12 mm print clearance
+rudder_spline_id = rudder_spline_od - 0.45; // Root diameter of 28T spline
 
-// --- Open-Frame Carrier Envelope (Fits between ski plates: X in [-33.5, +33.5] mm) ---
+// --- Open-Frame Carrier Envelope (Fits between 1-step inward ski plates: X in [-25.5, +25.5] mm) ---
 floor_t = 1.6;
 wall_t = 1.8;
 rail_h = 4.0;                 // Low internal retaining lip height (minimal restriction)
@@ -95,21 +101,20 @@ side_wall_h = mount_top_z;    // Left & right side walls reach Technic bar top
 bat_cx = 0.0;
 bat_cy = -4.0;
 
-// Side ESC shelf (left of battery, X = -24.2, Y = +8)
-esc_cx = -24.2;
-esc_cy = 8.0;
-
 // Front electronics shelf (+Y in front of [±2, 5] lugs at Y = +40)
-shelf_y0 = 45.5;
-shelf_y1 = 71.0;
-shelf_w = 48.0;
+shelf_y0 = 44.5;
+shelf_y1 = 85.5;
+shelf_w = 49.0;
 
-// ESP32-C3 OLED (front-left on shelf, USB-C facing -X) & GY-BMI160 (front-right)
-esp_cx = -8.0;
-esp_cy = 57.5;
+// ESP32-C3 OLED (front-left, USB-C facing -X), 20A ESC (front-right), GY-BMI160 (front-center)
+esp_cx = -12.5;
+esp_cy = 56.5;
 
-gyro_cx = 13.0;
-gyro_cy = 57.5;
+esc_cx = 14.5;
+esc_cy = 57.0;
+
+gyro_cx = 0.0;
+gyro_cy = 75.0;
 
 // Vertical front-facing (+Y) TOF200C-VL53L0X bracket at front nose
 tof_cx = 0.0;
@@ -164,7 +169,7 @@ module corner_stop(x, y, sx, sy, arm = 5.0, h = rail_h, t = rail_t) {
 module open_carrier() {
     lug_z_top = mount_top_z;
     lug_z_bot = lug_z_top - technic_beam_h;
-    main_w = 65.0;
+    main_w = 49.0; // Clears 1-step inward ski plates at X = ±25.5 mm
     main_l = 96.0; // Y in [-48, +48]
 
     difference() {
@@ -206,25 +211,22 @@ module open_carrier() {
                 }
             }
 
-            // 4. Minimal ESC side rail stops (X = -25.0, Y = +8)
+            // 4. Minimal front shelf stops for ESC, ESP32-C3 OLED & GY-BMI160
+            // Rear/side stops only so USB-C (-X) and wiring stay completely open
             translate([esc_cx - esc_w / 2 - rail_t, esc_cy - esc_l / 2, floor_t - 0.1])
                 cube([rail_t, esc_l, rail_h + 0.1]);
-            for (sy = [-1, 1]) {
-                translate([esc_cx - esc_w / 2, esc_cy + sy * (esc_l / 2) - (sy < 0 ? rail_t : 0), floor_t - 0.1])
-                    cube([esc_w, rail_t, rail_h + 0.1]);
-            }
+            translate([esc_cx - esc_w / 2, esc_cy - esc_l / 2 - rail_t, floor_t - 0.1])
+                cube([esc_w, rail_t, rail_h + 0.1]);
 
-            // 5. Minimal front shelf stops for ESP32-C3 OLED & GY-BMI160
-            // Rear/side stops only so USB-C (-X) and wiring stay completely open
-            translate([esp_cx + esp_l / 2, esp_cy - esp_w / 2, floor_t - 0.1])
-                cube([rail_t, esp_w, 3.0]);
-            translate([esp_cx - esp_l / 2, esp_cy - esp_w / 2 - rail_t, floor_t - 0.1])
-                cube([esp_l, rail_t, 3.0]);
+            translate([esp_cx + esp_w / 2, esp_cy - esp_l / 2, floor_t - 0.1])
+                cube([rail_t, esp_l, 3.0]);
+            translate([esp_cx - esp_w / 2, esp_cy - esp_l / 2 - rail_t, floor_t - 0.1])
+                cube([esp_w, rail_t, 3.0]);
 
-            translate([gyro_cx + gyro_w / 2, gyro_cy - gyro_l / 2, floor_t - 0.1])
-                cube([rail_t, gyro_l, 2.5]);
-            translate([gyro_cx - gyro_w / 2, gyro_cy - gyro_l / 2 - rail_t, floor_t - 0.1])
-                cube([gyro_w, rail_t, 2.5]);
+            translate([gyro_cx + gyro_l / 2, gyro_cy - gyro_w / 2, floor_t - 0.1])
+                cube([rail_t, gyro_w, 2.5]);
+            translate([gyro_cx - gyro_l / 2, gyro_cy - gyro_w / 2 - rail_t, floor_t - 0.1])
+                cube([gyro_l, rail_t, 2.5]);
 
             // 6. Vertical forward-looking (+Y) TOF200C-VL53L0X bracket at front nose
             // Two low vertical side posts holding the PCB upright facing +Y
@@ -240,20 +242,27 @@ module open_carrier() {
             translate([tof_cx - tof_w / 2, tof_front_y - tof_t - 1.5, floor_t - 0.1])
                 cube([tof_w, 1.5, 5.0]);
 
-            // 6b. Rear NEEBRC NB-S003 Servo Mount (-Y, centered at X = 0, Y = -66.0)
-            // Twin side beams extending from rear carrier wall (Y = -48) to Y = -81
+            // 6b. Lightweight Rear NEEBRC NB-S003 Servo Truss (-Y, centered at X = 0, Y = -66.0)
+            // Mechanically tied to BOTH the top rear Technic bar (z = 15.7..19.6) AND bottom floor (z = 0..1.6)
+            servo_plate_z = 15.7;
+            servo_plate_t = 3.9; // Flush with half-height rear Technic bar top (19.6 mm)
             for (sx = [-1, 1]) {
-                translate([
-                    sx > 0 ? (servo_w / 2) : (-servo_w / 2 - 3.6),
-                    servo_cy - servo_ear_pitch / 2 - 4.0,
-                    0
-                ])
-                    cube([3.6, 36.0, 14.0]);
+                rail_x = sx > 0 ? (servo_w / 2) : (-servo_w / 2 - 2.6);
+                // Slim top mounting rail tied directly into top rear Technic bar (Y = -48)
+                translate([rail_x, servo_cy - servo_ear_pitch / 2 - 3.5, servo_plate_z])
+                    cube([2.6, (-48.0) - (servo_cy - servo_ear_pitch / 2 - 3.5), servo_plate_t]);
+                // Slim bottom diagonal strut from carrier floor (Y = -48, z = 0) up to rear servo rail
+                hull() {
+                    translate([rail_x, -48.0 - 2.0, 0])
+                        cube([2.6, 3.0, floor_t + 1.0]);
+                    translate([rail_x, servo_cy - servo_ear_pitch / 2 - 3.5, servo_plate_z - 1.5])
+                        cube([2.6, 4.0, 2.5]);
+                }
             }
             // Cross-bridges at front/rear servo mounting ears (Y = -54 and Y = -78)
             for (sy = [-1, 1]) {
-                translate([-servo_w / 2 - 3.6, servo_cy + sy * (servo_ear_pitch / 2) - 3.0, 0])
-                    cube([servo_w + 7.2, 6.0, 14.0]);
+                translate([-servo_w / 2 - 2.6, servo_cy + sy * (servo_ear_pitch / 2) - 2.8, servo_plate_z - 2.0])
+                    cube([servo_w + 5.2, 5.6, servo_plate_t + 2.0]);
             }
 
             // 7. LEGO Technic Bars: half-height (3.9mm) for front/rear inner bars, full (7.8mm) for side lugs
@@ -317,12 +326,12 @@ module open_carrier() {
         translate([-shelf_w / 2 - 0.5, esp_cy - 5.5, floor_t + 0.5])
             cube([wall_t + 1.0, 11.0, 8.0]);
 
-        // Servo body pocket (open top & bottom for shaft/wires) & 2x M2 ear pilot holes
+        // Servo body pocket (open top & bottom) & 2x M2 ear pilot holes
         translate([-servo_w / 2, servo_cy - servo_l / 2, -0.5])
-            cube([servo_w, servo_l, 15.0]);
+            cube([servo_w, servo_l, mount_top_z + 1.0]);
         for (sy = [-1, 1]) {
-            translate([0, servo_cy + sy * (servo_ear_pitch / 2), 4.0])
-                cylinder(h = 11.0, d = servo_screw_d);
+            translate([0, servo_cy + sy * (servo_ear_pitch / 2), servo_plate_z - 3.0])
+                cylinder(h = servo_plate_t + 4.0, d = servo_screw_d);
         }
 
         // LEGO Technic Pin Bores & Counterbores
@@ -342,18 +351,18 @@ module ghost_components() {
     color("DodgerBlue", 0.35)
         translate([bat_cx - 17.0, bat_cy - 37.5, floor_t])
             cube([34.0, 75.0, 16.0]);
-    // 20A ESC (12 x 23.5 x 5 mm) on side shelf
+    // 20A ESC (12 x 23.5 x 5 mm) on front-right shelf
     color("Orange", 0.6)
         translate([esc_cx - 6.0, esc_cy - 11.75, floor_t])
             cube([12.0, 23.5, 5.0]);
-    // ESP32-C3 OLED (22.5 x 18 x 6 mm) on front shelf
+    // ESP32-C3 OLED (18 x 22.5 x 6 mm) on front-left shelf
     color("Crimson", 0.6)
-        translate([esp_cx - 11.25, esp_cy - 9.0, floor_t])
-            cube([22.5, 18.0, 6.0]);
-    // GY-BMI160 (13 x 18 x 3 mm) on front shelf
+        translate([esp_cx - 9.0, esp_cy - 11.25, floor_t])
+            cube([18.0, 22.5, 6.0]);
+    // GY-BMI160 (18 x 13 x 3 mm) on front-center shelf
     color("LimeGreen", 0.6)
-        translate([gyro_cx - 6.5, gyro_cy - 9.0, floor_t])
-            cube([13.0, 18.0, 3.0]);
+        translate([gyro_cx - 9.0, gyro_cy - 6.5, floor_t])
+            cube([18.0, 13.0, 3.0]);
     // TOF200C-VL53L0X (20 x 3.5 x 13 mm) upright facing +Y
     color("Gold", 0.7)
         translate([tof_cx - 10.0, tof_front_y - 3.5, floor_t])
@@ -364,15 +373,31 @@ module ghost_components() {
             cube([11.5, 20.0, 21.3]);
 }
 
+module spline_28t_cutout(h, teeth = rudder_spline_teeth, od = rudder_spline_od, id = rudder_spline_id) {
+    // 28T horn gear spline profile (Φ3.90 mm nominal + print clearance)
+    pts = [
+        for (i = [0 : teeth * 2 - 1])
+            let(
+                ang = i * (360 / (teeth * 2)),
+                r = (i % 2 == 0) ? (od / 2) : (id / 2)
+            )
+            [r * cos(ang), r * sin(ang)]
+    ];
+    linear_extrude(height = h)
+        polygon(points = pts);
+}
+
 module steering_blade() {
-    // Dual-vane steering rudder mounted to the NB-S003 servo shaft.
+    // Dual-vane steering rudder mounted to the NB-S003 28T (Φ3.90 mm) servo shaft.
     // Vanes sit at X = ±21.1 mm in the symmetrical rear blower exhaust jets.
     union() {
-        // Central servo horn hub
+        // Central servo horn hub with 28T spline + M2 center screw hole
         difference() {
             cylinder(h = rudder_arm_t + 3.0, d = rudder_hub_od);
             translate([0, 0, -0.5])
-                cylinder(h = rudder_arm_t + 4.0, d = rudder_hub_id);
+                spline_28t_cutout(h = rudder_arm_t + 2.5);
+            translate([0, 0, -0.5])
+                cylinder(h = rudder_arm_t + 4.0, d = 2.2);
         }
 
         // Horizontal yoke arm bridging to both exhaust vanes

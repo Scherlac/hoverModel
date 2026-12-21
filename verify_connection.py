@@ -202,7 +202,7 @@ def solve_port_alignment(tp: dict, port: list[float], target_xy: list[float]) ->
     best_err = 1e9
     best_yaw = port[2]
     best_stub = port[4] if len(port) > 4 else tp["export_port_stub"]
-    for stub_i in range(16, 65):
+    for stub_i in range(4, 65):
         stub = stub_i * 0.25
         for yaw_i in range(-60, 361):
             yaw = yaw_i * 0.5
@@ -239,6 +239,7 @@ def main() -> None:
         type=Path,
         default=Path(r"C:\Program Files\OpenSCAD\openscad.exe"),
     )
+    parser.add_argument("--ski-inward-steps", type=int, default=1, help="LEGO steps (8mm) the ski plates are shifted inward.")
     parser.add_argument("--solve", action="store_true", help="Solve optimal yaw and stub_len from SCAD parameters.")
     parser.add_argument("--compile", action="store_true", help="Compile both SCAD files with OpenSCAD.")
     args = parser.parse_args()
@@ -251,7 +252,7 @@ def main() -> None:
     left_lugs = sorted([g for g in tp["technic_pin_grid_coords"] if g[0] == -5], key=lambda g: g[1])
     lug_y_span = (right_lugs[-1][1] - right_lugs[0][1]) * pitch
     lug_y_mid = ((right_lugs[-1][1] + right_lugs[0][1]) / 2.0) * pitch
-    inner_hole_offset = ((sp["lego_holes"] - 1) / 2.0) * pitch
+    inner_hole_offset = ((sp["lego_holes"] - 1) / 2.0 - args.ski_inward_steps) * pitch
     right_intake_xy = [right_lugs[0][0] * pitch + inner_hole_offset - sp["lego_offset_x"], lug_y_mid]
     left_intake_xy = [left_lugs[0][0] * pitch - inner_hole_offset - sp["lego_offset_x"], lug_y_mid]
 
