@@ -136,8 +136,11 @@ intake_bell_h        = 5.0;   // Smooth bellmouth entry height above impeller ey
 housing_split_lip    = 1.4;   // Raised outer alignment rim height on bottom housing part (mm)
 lip_radial_clearance = 0.20;  // PETG slip-fit clearance between top lid disc and bottom rim (mm)
 arm_cutout_clearance = 0.25;  // Side clearance in bottom rim cutouts for top Technic arms (mm)
-wire_slot_w          = 5.5;
-wire_slot_h          = 2.2;
+wire_slot_distance   = 16.0;  // Distance from center to wire slot (mm)
+wire_slot_slope_deg    = 70;   // Slope angle of the wire slot (deg)
+wire_slot_angles     = [90];    // Angle from center to wire slot (deg)
+wire_slot_w          = 5.7;
+wire_slot_h          = 1.8;
 wire_slot_l          = 20.0;
 
 // --- Flexible LEGO Technic Vertical Pin Mounting & Lid Alignment Lugs ---
@@ -1022,14 +1025,22 @@ module blower_housing_base(include_outer_lip = true) {
                     cylinder(h = max(1.4, motor_mount_z - 1.2), d = motor_cbore_d);
             }
         }
-        for (ang = [90]) {
-            translate([7.5 * cos(ang), 7.5 * sin(ang), -0.5])
-                cylinder(h = motor_mount_z + 1.0, d = wire_slot_w);
+        for (ang = wire_slot_angles) {
+            rotate([0, 0, ang])
+                translate([-wire_slot_w/2, wire_slot_distance, -0.5])
+                    union() {
+                        rotate([wire_slot_slope_deg, 0, 0])
+                        hull() {
+                            cube([wire_slot_w, wire_slot_h, wire_slot_h]);
+                            translate([0,0,tan(wire_slot_slope_deg) * motor_mount_z + 3.0]) 
+                                cube([wire_slot_w+0.8, wire_slot_h+1.2, wire_slot_h+1.2]);
+
+                        }
+                        // Wire routing slot at bottom of housing base
+                        cube([wire_slot_w, wire_slot_l, wire_slot_h ]);
+                    }
         }
 
-        // Wire routing slot at bottom of housing base
-        translate([-wire_slot_w / 2, 7.5, -0.5])
-            cube([wire_slot_w, wire_slot_l, wire_slot_h ]);
 
         // Outlet bores
         for (p = outlet_ports) {
