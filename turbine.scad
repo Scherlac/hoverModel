@@ -13,7 +13,7 @@
 // --- Render Mode ---
 // Options: "cutaway", "assembly", "housing", "housing_cutaway", "housing_print",
 //          "impeller", "impeller_cutaway", "impeller_print"
-part_to_render = "assembly";
+part_to_render = "impeller_print";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
 motor_bell_od = 20.8;         // P1604 outer bell diameter
@@ -42,7 +42,7 @@ impeller_height = 22.5;       // Total impeller blade/eye height above backplate
 hub_height      = 18.0;       // Fixed central hub height above impeller backplate (independent of motor_mount_z)
 
 // --- Angled Motor Cooling Ventilation Channels (Blue Arrow) ---
-vent_hole_d     = 2;        // Diameter of each angled cooling channel (mm)
+vent_hole_d     = 3;        // Diameter of each angled cooling channel (mm)
 vent_start_r    = 10.0;        // Radial start position inside the motor bell cup ceiling (mm)
 vent_angle_deg  = 50.0;       // Outward & upward tilt angle from vertical (exits on curved hub wall!)
 vent_h_angle_deg  = -30.0;       // Outward & upward tilt angle from vertical (exits on curved hub wall!)
@@ -528,10 +528,10 @@ module impeller_rotor_core(shroud_inset = 0) {
 
                 translate([0, 0, -0.5])
                 union() {
-                    cylinder(h = cup_cavity_h + 0.5-motor_shaft_chamfer/3, d = hub_id, $fn = 72);
+                    cylinder(h = cup_cavity_h + 0.5-motor_shaft_chamfer/2, d = hub_id, $fn = 72);
 
-                    translate([0, 0, cup_cavity_h + 0.495-motor_shaft_chamfer/3])
-                        cylinder(h = motor_shaft_chamfer/3+0.05, d1 = hub_id, d2 =hub_id - motor_shaft_chamfer*3, $fn = 72);
+                    translate([0, 0, cup_cavity_h + 0.495-motor_shaft_chamfer/2])
+                        cylinder(h = motor_shaft_chamfer/2+0.05, d1 = hub_id, d2 =0.2, $fn = 72);
 
             }
         }
@@ -579,7 +579,7 @@ module impeller_rotor_core(shroud_inset = 0) {
         if (cup_cavity_h > 0.5) {
             for (b = [0 : num_blades - 1]) {
                 rotate([0, 0, (b + 0.5) * (360 / num_blades)+vent_angle_offset])
-                    translate([vent_start_r-1.6, 0, cup_cavity_h-1.6])
+                    translate([vent_start_r-2.4, 0, cup_cavity_h-2.1])
                         rotate([0, vent_angle_deg, vent_h_angle_deg])
                             cylinder(h = 10.0, d = vent_hole_d, $fn = 36);
             }
