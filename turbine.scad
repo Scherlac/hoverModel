@@ -13,7 +13,7 @@
 // --- Render Mode ---
 // Options: "cutaway", "assembly", "housing", "housing_cutaway", "housing_print",
 //          "impeller", "impeller_cutaway", "impeller_print"
-part_to_render = "cutaway";
+part_to_render = "assembly";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
 motor_bell_od = 20.8;         // P1604 outer bell diameter
@@ -198,6 +198,8 @@ export_port_stub    = 4.5;    // Length of straight cylindrical outlet port on h
 pipe_bend_radius    = 11.0;   // Centerline bend radius of the curved pipe (mm)
 nozzle_straight_len = 7.0;    // Straight cylindrical nozzle tip length after curve (mm)
 pipe_support_wall_t = 0.8;    // Thin vertical print-support wall along inner pipe edge to housing (mm)
+pipe_support_base_frac = 0.5; // Ground-level (z=0) length fraction for horizontal outlet pipe supports (1.0 = full length)
+pipe_support_horiz_angle_deg = 90; // Attachment angle on horizontal pipes (0 = pure side, 45 = down & inward, 90 = pure bottom)
 
 $fn = 72;
 
@@ -1036,28 +1038,75 @@ module outlet_pipe_support_wall(start_angle_deg, exit_angles, bore_d, stub_len =
         [pipe_local_to_world([stub_len - 0.1 + p_tip[0], p_tip[1], p_tip[2]], start_angle_deg, y_pivot, port_yaw)]
     );
 
-    // Offset each sample inward toward the housing center to sit on the inner pipe edge
-    edge_pts = [
-        for (p = center_pts)
-            let(
-                r = max(0.01, sqrt(p[0] * p[0] + p[1] * p[1])),
-                r_attach = max(0, r - outer_r + pipe_support_wall_t * 0.35),
-                scale_r = r_attach / r
-            )
-            [p[0] * scale_r, p[1] * scale_r, p[2]]
-    ];
+    is_horizontal = abs(target_pitch) < 45;
+    n_pts = len(center_pts);
+    off = max(0, outer_r - pipe_support_wall_t * 0.35);
 
-    for (i = [0 : len(edge_pts) - 2]) {
-        p0 = edge_pts[i];
-        p1 = edge_pts[i + 1];
-        z_top0 = max(0.2, p0[2]);
-        z_top1 = max(0.2, p1[2]);
-        if (p0[2] > -outer_r || p1[2] > -outer_r) {
-            hull() {
-                translate([p0[0], p0[1], 0])
-                    cylinder(h = z_top0, d = pipe_support_wall_t, $fn = 16);
-                translate([p1[0], p1[1], 0])
-                    cylinder(h = z_top1, d = pipe_support_wall_t, $fn = 16);
+    if (is_horizontal) {
+        // Compute a single consistent perpendicular inward direction from the exit tangent
+        // so the support wall runs razor-straight along the pipe's lower-inner curve.
+        p_t0 = center_pts[max(0, n_pts - 2)];
+        p_t1 = center_pts[n_pts - 1];
+        tx = p_t1[0] - p_t0[0];
+        ty = p_t1[1] - p_t0[1];
+        t_len = max(0.01, sqrt(tx * tx + ty * ty));
+        t_dir = [tx / t_len, ty / t_len];
+
+        r_tip = max(0.01, sqrt(p_t1[0] * p_t1[0] + p_t1[1] * p_t1[1]));
+        rad_in = [-p_t1[0] / r_tip, -p_t1[1] / r_tip];
+        n_a = [-t_dir[1], t_dir[0]];
+        in_dir = (n_a[0] * rad_in[0] + n_a[1] * rad_in[1] >= 0) ? n_a : [-n_a[0], -n_a[1]];
+
+        off_xy = off * cos(pipe_support_horiz_angle_deg);
+        off_z  = -off * sin(pipe_support_horiz_angle_deg);
+
+        // Start anchored inside the housing at the pipe curve origin, end at the exact pipe tip
+        p_start = center_pts[0];
+        t_start = [p_start[0] + in_dir[0] * off_xy, p_start[1] + in_dir[1] * off_xy, max(0.2, p_start[2] + off_z)];
+        t_end   = [p_t1[0]    + in_dir[0] * off_xy, p_t1[1]    + in_dir[1] * off_xy, max(0.2, p_t1[2]    + off_z)];
+
+        // Ground-level end shrinks straight back along the pipe axis (no sideways tilt)
+        b_start = [t_start[0], t_start[1], 0];
+        b_end   = [
+            t_start[0] + (t_end[0] - t_start[0]) * pipe_support_base_frac,
+            t_start[1] + (t_end[1] - t_start[1]) * pipe_support_base_frac,
+            0
+        ];
+
+        hull() {
+            translate([b_start[0], b_start[1], 0])
+                cylinder(h = 0.2, d = pipe_support_wall_t, $fn = 16);
+            translate([b_end[0], b_end[1], 0])
+                cylinder(h = 0.2, d = pipe_support_wall_t, $fn = 16);
+            translate([t_start[0], t_start[1], t_start[2] - 0.2])
+                cylinder(h = 0.2, d = pipe_support_wall_t, $fn = 16);
+            translate([t_end[0], t_end[1], t_end[2] - 0.2])
+                cylinder(h = 0.2, d = pipe_support_wall_t, $fn = 16);
+        }
+    } else {
+        // Steep downward-curving pipes: offset radially toward the housing center
+        edge_pts = [
+            for (p = center_pts)
+                let(
+                    r = max(0.01, sqrt(p[0] * p[0] + p[1] * p[1])),
+                    r_attach = max(0, r - off),
+                    scale_r = r_attach / r
+                )
+                [p[0] * scale_r, p[1] * scale_r, p[2]]
+        ];
+
+        for (i = [0 : n_pts - 2]) {
+            p0 = edge_pts[i];
+            p1 = edge_pts[i + 1];
+            z_top0 = max(0.2, p0[2]);
+            z_top1 = max(0.2, p1[2]);
+            if (p0[2] > -outer_r || p1[2] > -outer_r) {
+                hull() {
+                    translate([p0[0], p0[1], 0])
+                        cylinder(h = z_top0, d = pipe_support_wall_t, $fn = 16);
+                    translate([p1[0], p1[1], 0])
+                        cylinder(h = z_top1, d = pipe_support_wall_t, $fn = 16);
+                }
             }
         }
     }
