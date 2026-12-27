@@ -30,9 +30,9 @@ inner_technic_grid = [
     [ 1,  6],   // ( +8, +48)
     [ 2,  6],   // (+16, +48)
     [-2, -6],   // (-16, -48) rear 5-hole bar
-    [-1, -6],   // ( -8, -48)
+    //[-1, -6],   // ( -8, -48)
     [ 0, -6],   // (  0, -48)
-    [ 1, -6],   // ( +8, -48)
+    //[ 1, -6],   // ( +8, -48)
     [ 2, -6]    // (+16, -48)
 ];
 
@@ -78,7 +78,7 @@ tof_h = 13.0 + 2 * fit_tol;
 tof_t = 2.0 + fit_tol;
 
 // 6. NEEBRC NB-S003 Micro Servo (20 x 11.5 x 21.3 mm) - Rear steering mount (-Y)
-servo_l = 20.0 + 2 * fit_tol;
+servo_l = 21.0 + 2 * fit_tol;
 servo_w = 11.5 + 2 * fit_tol;
 servo_h = 21.3;
 servo_ear_pitch = 24.0;       // 2x M2 mounting holes center-to-center
@@ -91,7 +91,7 @@ servo_shaft_y = servo_cy - (20.0 / 2 - servo_shaft_offset); // -71.0 mm
 rudder_vane_x = 21.1;         // Matches rear blower port centers
 rudder_chord = 18.0;          // Vane chord length along -Y
 rudder_thick = 2.0;           // Max airfoil vane thickness
-rudder_vane_h = 22.0;         // Vertical vane height spanning rear exhaust stream
+rudder_vane_h = 18.0;         // Vertical vane height spanning rear exhaust stream
 rudder_arm_t = 2.4;           // Horizontal yoke arm thickness
 rudder_hub_od = 8.4;          // Servo horn / spline hub OD
 rudder_hub_h = 5.4;           // Total hub height
@@ -101,10 +101,10 @@ rudder_spline_od = 3.90 + 0.12; // Φ3.90 mm outer diameter + 0.12 mm print clea
 rudder_spline_id = rudder_spline_od - 0.45; // Root diameter of 28T spline
 
 // --- Open-Frame Carrier Envelope (Fits between 1-step inward ski plates: X in [-25.5, +25.5] mm) ---
-floor_t = 1.6;
-wall_t = 1.8;
-rail_h = 4.0;                 // Low internal retaining lip height (minimal restriction)
-rail_t = 1.6;
+floor_t = 0.8;
+wall_t = 1.2;
+rail_h = 2.0;                 // Low internal retaining lip height (minimal restriction)
+rail_t = 0.8;
 mount_top_z = 19.6;           // Top of Technic bars (11.8mm below + 7.8mm Technic = 19.6mm)
 side_wall_h = mount_top_z;    // Left & right side walls reach Technic bar top
 
@@ -197,10 +197,10 @@ module open_carrier() {
             for (sx = [-1, 1]) {
                 translate([
                     sx > 0 ? (main_w / 2 - wall_t) : (-main_w / 2),
-                    -main_l / 2 + 1.5,
+                    -main_l / 2 + 1.5-3.3,
                     0
                 ])
-                    cube([wall_t, main_l - 1.5, side_wall_h]);
+                    cube([wall_t, main_l + 6.6, side_wall_h]);
             }
 
             // 2. Front electronics shelf side walls (flush continuation from Y=+48.0 to Y=+84.0)
@@ -243,24 +243,29 @@ module open_carrier() {
 
             // 6. Vertical forward-looking (+Y) TOF200C-VL53L0X bracket at front nose
             // Two low vertical side posts holding the PCB upright facing +Y
+            // // TOF200C PCB vertical retention slot (open at top & front +Y optical face)
+            // translate([tof_cx - tof_w / 2, tof_front_y - tof_t, floor_t])
+            // cube([tof_w, tof_t, tof_h + 2.0]);
             for (sx = [-1, 1]) {
                 translate([
                     tof_cx + sx * (tof_w / 2 - 2.0) - (sx < 0 ? 3.2 : 0),
-                    tof_front_y - tof_t - 1.5,
+                    tof_front_y - tof_t - rail_t,
                     floor_t - 0.1
                 ])
-                    cube([3.2, tof_t + 3.0, tof_h + 1.5]);
+                    cube([3.2, tof_t + 2*rail_t, tof_h + rail_t]);
             }
             // Rear backing lip behind TOF PCB
-            translate([tof_cx - tof_w / 2, tof_front_y - tof_t - 1.5, floor_t - 0.1])
-                cube([tof_w, 1.5, 5.0]);
+            translate([tof_cx - tof_w / 2, tof_front_y - tof_t - rail_t, floor_t - 0.1])
+                cube([tof_w, rail_t, 5.0]);
 
             // 6b. Lightweight Rear NEEBRC NB-S003 Servo Truss (-Y, centered at X = 0, Y = -66.0)
             // Unobstructed bottom insertion: servo slides up from below until its mounting ears
             // rest flush against the underside (z = 16.2) of the front & rear cross-bridges.
             // Horizontal bottom anchor bridge reinforcing the rear floor at the diagonal rod roots
-            translate([-13.0, -51.0, 0])
-                cube([26.0, 7.0, floor_t + 0.8]);
+            // wrinte main_w to console
+            echo(str("main_w = ", main_w));
+            translate([0, -51.0+3.5, 0])
+                rounded_plate(main_w, 7.0, floor_t + 0.8, r=2.5);
             for (sx = [-1, 1]) {
                 rail_x = sx > 0 ? (servo_w / 2 + 0.2) : (-servo_w / 2 - 2.8);
                 // Slim top side rail tied into the top rear Technic bar (Y = -48)
@@ -270,7 +275,8 @@ module open_carrier() {
                 // (Y = -45..-51, z = 0) to rear of servo frame (Y = -81.5, z = 16.2)
                 hull() {
                     translate([rail_x, -51.0, 0])
-                        cube([2.6, 6.0, floor_t + 1.0]);
+                        // cube([2.6, 6.0, floor_t + 1.0]);
+                        cube([2.6, 6.0, servo_plate_z]);
                     translate([rail_x, servo_cy - servo_ear_pitch / 2 - 3.5, servo_plate_z])
                         cube([2.6, 4.0, servo_plate_t]);
                 }
@@ -352,7 +358,7 @@ module open_carrier() {
         translate([-servo_w / 2 - 0.2, servo_cy - servo_l / 2, -0.5])
             cube([servo_w + 0.4, servo_l, mount_top_z + 1.0]);
         for (sy = [-1, 1]) {
-            translate([0, servo_cy + sy * (servo_ear_pitch / 2), servo_plate_z - 0.5])
+            translate([0, servo_cy + sy * (servo_ear_pitch / 2), servo_plate_z + 0.5])
                 cylinder(h = servo_plate_t + 1.0, d = servo_screw_d);
         }
 

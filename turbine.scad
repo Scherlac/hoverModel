@@ -13,29 +13,33 @@
 // --- Render Mode ---
 // Options: "cutaway", "assembly", "housing", "housing_cutaway", "housing_print",
 //          "impeller", "impeller_cutaway", "impeller_print"
-part_to_render = "housing_print";
+part_to_render = "cutaway";
 
 // --- T-Motor P1604 Official Dimensions (mm) ---
 motor_bell_od = 20.8;         // P1604 outer bell diameter
 motor_height = 12.6;          // P1604 body height (base to prop seat)
 motor_mount_diag = 9.0;       // 9.0 mm diagonal mounting hole spacing (4x M2 bolt circle)
-motor_screw_d = 2.2;          // M2 clearance hole diameter
-motor_cbore_d = 4.2;          // M2 screw head counterbore diameter
 motor_center_hole_d = 5.4;    // Center C-clip / bearing relief hole
 motor_shaft_d = 1.60;         // 1.5mm T-mount center shaft hole (PETG tolerance)
 motor_shaft_chamfer = 3.0;   // Bottom lead-in chamfer on motor shaft hole for clean printing & alignment (mm)
 motor_tmount_pitch = 5.0;     // 5.0mm M2 T-mount screw spacing on impeller hub
 motor_radial_gap = 0.12;       // Radial air gap between motor bell and impeller cup
 
+// --- M2 Screw Specifications ---
+screw_d              = 2.2;   // M2 clearance hole diameter (mm)
+screw_head_d         = 3.7;   // M2 screw head diameter (mm)
+screw_head_h         = 2.0;   // M2 screw head height (mm)
+screw_head_clearance = 0.5;   // Diametral PETG clearance for screw head counterbore (mm)
+screw_cbore_d        = screw_head_d + screw_head_clearance; // Counterbore diameter (mm)
+motor_screw_len      = 4.9;   // 4x M2 motor mount screw shaft length (mm)
+impeller_screw_len   = 5.9;   // 4x M2 impeller T-mount screw shaft length (mm)
+motor_thread_engage  = 1.8;   // Max thread length entering P1604 to avoid damaging motor (mm)
+
 // --- Independent Motor Vertical Position & Impeller Height ---
-motor_mount_z   = 2.6;        // Z height where motor base sits in housing base (mm)
+motor_mount_z   = 4.6;        // Z height where motor base sits in housing base (mm)
 impeller_bot_z  = 10.0;       // Z height of impeller backplate bottom in housing (mm)
 impeller_height = 22.5;       // Total impeller blade/eye height above backplate (mm)
-hub_cap_t       = 12.8;        // Top hub cap thickness above motor prop seat (includes M2 counterbore)
-
-// --- Top M2 T-Mount Screw Counterbores on Impeller Hub ---
-hub_screw_cbore_d     = 4.2;  // M2 screw head counterbore diameter on top of impeller cap (mm)
-hub_screw_cbore_depth = hub_cap_t - 6+ motor_mount_z;  // Counterbore depth from `hub_height` (extends upward through integrated nose cone!)
+hub_height      = 18.0;       // Fixed central hub height above impeller backplate (independent of motor_mount_z)
 
 // --- Angled Motor Cooling Ventilation Channels (Blue Arrow) ---
 vent_hole_d     = 2;        // Diameter of each angled cooling channel (mm)
@@ -114,7 +118,7 @@ nose_cone_tip_r  = 1.6;       // Rounded aerodynamic tip radius (mm)
 nose_cone_chamfer_start_t = 0.35; // Start of the blunt-top outer chamfer
 nose_cone_flat_start_t    = 0.85; // End of the outer chamfer and start of the cylindrical rim
 nose_cone_flat_radius     = 1.7;  // Outer radius of the cylindrical-style flat top (mm)
-nose_cone_inner_d         = motor_tmount_pitch + hub_screw_cbore_d+0.2; // Central cutout enclosing all 4x M2 counterbores (mm)
+nose_cone_inner_d         = motor_tmount_pitch + screw_cbore_d + 0.2; // Central cutout enclosing all 4x M2 counterbores (mm)
 nose_cone_inner_chamfer_h = 0.6;  // 45-deg inner chamfer height at the top of the nose cone cutout (mm)
 
 shroud_eye_id       = 46.0;   // Intake eye inner diameter at top of impeller (mm)
@@ -136,12 +140,12 @@ intake_bell_h        = 5.0;   // Smooth bellmouth entry height above impeller ey
 housing_split_lip    = 1.4;   // Raised outer alignment rim height on bottom housing part (mm)
 lip_radial_clearance = 0.20;  // PETG slip-fit clearance between top lid disc and bottom rim (mm)
 arm_cutout_clearance = 0.25;  // Side clearance in bottom rim cutouts for top Technic arms (mm)
-wire_slot_distance   = 16.0;  // Distance from center to wire slot (mm)
+wire_slot_distance   = 22.0;  // Distance from center to wire slot (mm)
 wire_slot_slope_deg    = 70;   // Slope angle of the wire slot (deg)
 wire_slot_angles     = [90];    // Angle from center to wire slot (deg)
 wire_slot_w          = 5.7;
-wire_slot_h          = 1.8;
-wire_slot_l          = 20.0;
+wire_slot_h          = 2.0;
+wire_slot_l          = 16.0;
 
 // --- Flexible LEGO Technic Vertical Pin Mounting & Lid Alignment Lugs ---
 technic_pitch = 8.0;          // Standard LEGO Technic grid pitch (mm)
@@ -203,12 +207,18 @@ hub_id = motor_bell_od + 2 * motor_radial_gap;             // 22.4 mm inner cup 
 hub_wall_t = 1.4;
 
 motor_top_z        = motor_mount_z + motor_height;
-impeller_hub_top_z = motor_top_z + hub_cap_t;
+impeller_hub_top_z = impeller_bot_z + hub_height;
+cup_cavity_h       = max(0, motor_top_z - impeller_bot_z);
+hub_cap_t          = hub_height - cup_cavity_h;
 
-// Local height of the central motor hub base above the impeller backplate
-hub_height = max(impeller_disc_t + 1.8, impeller_hub_top_z - impeller_bot_z);
+// Screw clamp thicknesses so only `motor_thread_engage` enters the P1604
+motor_screw_clamp_t    = motor_screw_len - motor_thread_engage;
+motor_cbore_depth      = max(0, motor_mount_z - motor_screw_clamp_t);
+motor_actual_engage    = motor_screw_len - (motor_mount_z - motor_cbore_depth);
 
-cup_cavity_h = max(0, hub_height - hub_cap_t);
+impeller_screw_clamp_t = impeller_screw_len - motor_thread_engage;
+hub_screw_cbore_depth  = max(0, hub_cap_t - impeller_screw_clamp_t);
+impeller_actual_engage = impeller_screw_len - (hub_cap_t - hub_screw_cbore_depth);
 r_hub_full   = (hub_id / 2) + hub_wall_t + inducer_hub_r_add;
 r_hub_top    = (cup_cavity_h > 0.5)
                ? r_hub_full
@@ -276,6 +286,16 @@ echo(str("  Impeller Configuration      : ", use_impeller_shroud ? "SHROUDED (2-
 echo(str("  Motor Base Z / Top Z        : ", motor_mount_z, " mm / ", motor_top_z, " mm"));
 echo(str("  Impeller Bot Z / Top Z      : ", impeller_bot_z, " mm / ", impeller_top_z, " mm (Blade H = ", impeller_height, " mm)"));
 echo(str("  Hub Base Top Z / Local Hub H: ", impeller_hub_top_z, " mm / ", hub_height, " mm (Hub Top OD = ", r_hub_top * 2, " mm)"));
+echo(str("  Motor Mount Screw (M2x", motor_screw_len, ") : clamp = ", motor_mount_z - motor_cbore_depth, " mm, cbore depth = ", motor_cbore_depth, " mm (head h = ", screw_head_h, " mm), P1604 engage = ", motor_actual_engage, " mm"));
+echo(str("  Impeller Screw (M2x", impeller_screw_len, ")    : clamp = ", hub_cap_t - hub_screw_cbore_depth, " mm, cbore depth = ", hub_screw_cbore_depth, " mm (head h = ", screw_head_h, " mm), P1604 engage = ", impeller_actual_engage, " mm"));
+if (motor_actual_engage > motor_thread_engage + 0.01)
+    echo(str("  WARNING: motor_mount_z (", motor_mount_z, " mm) < required clamp (", motor_screw_clamp_t, " mm); screw enters P1604 by ", motor_actual_engage, " mm!"));
+else if (motor_cbore_depth < screw_head_h - 0.01)
+    echo(str("  WARNING: motor mount cbore depth (", motor_cbore_depth, " mm) < screw head height (", screw_head_h, " mm); head protrudes by ", screw_head_h - motor_cbore_depth, " mm."));
+if (impeller_actual_engage > motor_thread_engage + 0.01)
+    echo(str("  WARNING: hub_cap_t (", hub_cap_t, " mm) < required clamp (", impeller_screw_clamp_t, " mm); impeller screw enters P1604 by ", impeller_actual_engage, " mm!"));
+else if (hub_screw_cbore_depth < screw_head_h - 0.01)
+    echo(str("  WARNING: impeller cbore depth (", hub_screw_cbore_depth, " mm) < screw head height (", screw_head_h, " mm)."));
 echo(str("  Integrated Nose Cone        : ", use_nose_cone ? str("ENABLED (H = ", nose_cone_height, " mm, Tip Z = ", nose_cone_top_z, " mm)") : "DISABLED"));
 echo(str("  Shaft Bore / Bottom Chamfer : ", motor_shaft_d, " mm / ", motor_shaft_chamfer, " mm x 45 deg"));
 echo(str("  Angled Cooling Vents        : ", num_blades, "x ", vent_hole_d, " mm @ ", vent_angle_deg, " deg outward tilt"));
@@ -524,15 +544,19 @@ module impeller_rotor_core(shroud_inset = 0) {
             sy = (motor_tmount_pitch / 2) * sin(ang);
 
             translate([sx, sy, -0.5])
-                cylinder(h = total_rotor_h - 6.0, d = motor_screw_d, $fn = 36);
+                cylinder(h = (hub_height - hub_screw_cbore_depth) + 1.0, d = screw_d, $fn = 36);
 
-            translate([sx, sy, hub_height - hub_screw_cbore_depth])
-                cylinder(h = hub_screw_cbore_depth - 4.0, d = hub_screw_cbore_d, $fn = 36);
+            if (hub_screw_cbore_depth > 0) {
+                translate([sx, sy, hub_height - hub_screw_cbore_depth])
+                    cylinder(h = hub_screw_cbore_depth + 0.5, d = screw_cbore_d, $fn = 36);
+            }
         }
 
         if (use_nose_cone) {
-            translate([0, 0, hub_height - hub_screw_cbore_depth+3])
-                cylinder(h = hub_screw_cbore_depth + nose_cone_height - 2,
+            cutout_z = hub_height - hub_screw_cbore_depth + 3;
+            cutout_h = max(0.1, (hub_height + nose_cone_height + 1.0) - cutout_z);
+            translate([0, 0, cutout_z])
+                cylinder(h = cutout_h,
                  d1 = nose_cone_inner_d-1,
                  d2 = nose_cone_inner_d-4,
                   $fn = 72);
@@ -1020,9 +1044,11 @@ module blower_housing_base(include_outer_lip = true) {
         for (mx = [-half_sq, half_sq]) {
             for (my = [-half_sq, half_sq]) {
                 translate([mx, my, -0.5])
-                    cylinder(h = motor_mount_z + 1.0, d = motor_screw_d);
-                translate([mx, my, -0.5])
-                    cylinder(h = max(1.4, motor_mount_z - 1.2), d = motor_cbore_d);
+                    cylinder(h = motor_mount_z + 1.0, d = screw_d);
+                if (motor_cbore_depth > 0) {
+                    translate([mx, my, -0.5])
+                        cylinder(h = motor_cbore_depth + 0.5, d = screw_cbore_d);
+                }
             }
         }
         for (ang = wire_slot_angles) {
@@ -1031,9 +1057,9 @@ module blower_housing_base(include_outer_lip = true) {
                     union() {
                         rotate([wire_slot_slope_deg, 0, 0])
                         hull() {
-                            cube([wire_slot_w, wire_slot_h, wire_slot_h]);
+                            cube([wire_slot_w+1.0, wire_slot_h+1.0, wire_slot_h+1.0]);
                             translate([0,0,tan(wire_slot_slope_deg) * motor_mount_z + 3.0]) 
-                                cube([wire_slot_w+0.8, wire_slot_h+1.2, wire_slot_h+1.2]);
+                                cube([wire_slot_w+1.4, wire_slot_h+1.4, wire_slot_h+1.4]);
 
                         }
                         // Wire routing slot at bottom of housing base

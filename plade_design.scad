@@ -7,7 +7,7 @@
 // --- 2D Hole Array Parameters (Bottom Side) ---
 hole_rows = 10; // Number of rows along the Y-axis
 hole_cols = 4; // Number of holes per row along the X-axis
-hole_diameter = 1.0; // Diameter of each bottom hole (mm)
+hole_diameter = 1.6; // Diameter of each bottom hole (mm)
 row_pitch_y = 12.0; // Center-to-center spacing between rows along Y (mm)
 margin_x = 4.0; // Distance from X edges to outer holes (mm)
 margin_y = 6.0; // Distance from Y ends to outer rows (mm)
@@ -64,6 +64,12 @@ lego_hole_tolerance = 0.15; // PLA fit tolerance for 4.8mm Technic pins (mm)
 // --- Visualization ---
 cutaway_view = false; // Set true to slice lengthwise and inspect internal bores
 $fn = 64;
+
+/// 3D Printing Parameters
+print_layer_h = 0.2; // Layer height for 3D printing (mm)
+print_1_layer_z = print_layer_h; // Z-height after one layer (mm)
+print_2_layer_z = 2 * print_layer_h; // Z-height after two layers (mm)
+
 
 // ==========================================
 // Optimal Flow Area & Narrow/Tall Sizing Math
@@ -395,9 +401,19 @@ module internal_fluid_network() {
         hx = first_x + c * col_pitch_x;
         // Anchored at the rib centerline (ry, nozzle_top_z) and tilted backward (+Y)
         // by jet_backward_tilt_deg (10° -> 80° exit relative to plate)
-        translate([hx, ry, nozzle_top_z])
-          rotate([180 - jet_backward_tilt_deg, 0, 0])
-            cylinder(h=nozzle_len, d=hole_diameter);
+          // rotate([180 - jet_backward_tilt_deg, 0, 0])
+          //   cylinder(h=nozzle_len, d=hole_diameter);
+          hull() {
+            translate([hx, ry, nozzle_top_z])
+                rotate([180, 0, 0])
+                  cylinder(h=print_layer_h, d=1.2*hole_diameter);
+       // - jet_backward_tilt_deg     
+            translate([hx, ry + sin(jet_backward_tilt_deg) * nozzle_len, print_1_layer_z])
+              cylinder(h=print_layer_h, d=hole_diameter);
+
+
+
+          }
       }
     }
     // 4. Protected LEGO Technic Pin Holes & Top Counterbores
