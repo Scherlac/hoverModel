@@ -197,6 +197,7 @@ large_outlet_id     = 9.5;
 export_port_stub    = 4.5;    // Length of straight cylindrical outlet port on housing wall (mm)
 pipe_bend_radius    = 11.0;   // Centerline bend radius of the curved pipe (mm)
 nozzle_straight_len = 7.0;    // Straight cylindrical nozzle tip length after curve (mm)
+pipe_support_wall_t = 0.8;    // Thin vertical print-support wall along inner pipe edge to housing (mm)
 
 $fn = 72;
 
@@ -982,6 +983,86 @@ module curved_outlet_pipe(start_angle_deg, exit_angles, bore_d, is_outer, stub_l
     }
 }
 
+function pipe_local_to_world(lp, start_angle_deg, y_pivot, port_yaw) =
+    let(
+        x1 = lp[0] * cos(-port_yaw) - lp[1] * sin(-port_yaw),
+        y1 = lp[0] * sin(-port_yaw) + lp[1] * cos(-port_yaw),
+        x2 = x1,
+        y2 = y1 + y_pivot,
+        z2 = lp[2] + port_center_z,
+        a2 = start_angle_deg + 90
+    )
+    [
+        x2 * cos(a2) - y2 * sin(a2),
+        x2 * sin(a2) + y2 * cos(a2),
+        z2
+    ];
+
+module outlet_pipe_support_wall(start_angle_deg, exit_angles, bore_d, stub_len = export_port_stub, outer_d = -1, nozzle_len = nozzle_straight_len, steps = 20) {
+    target_yaw   = exit_angles[0];
+    target_pitch = exit_angles[1];
+    port_yaw     = calc_port_yaw(target_yaw);
+    rem_yaw      = target_yaw - port_yaw;
+
+    d = (outer_d > 0) ? outer_d : bore_d + 2 * wall_thickness;
+    outer_r = d / 2;
+    r_peak = conductor_inner_r(start_angle_deg - 1.5);
+    y_pivot = -(r_peak - bore_d * 0.28);
+
+    turn_mag = max(abs(rem_yaw), abs(target_pitch));
+    arc_len  = max(5.0, pipe_bend_radius * (turn_mag / 45.0));
+
+    p_end = pipe_arc_pos(1.0, rem_yaw, target_pitch, arc_len);
+    dir_end = [
+        cos(target_pitch) * cos(rem_yaw),
+        -cos(target_pitch) * sin(rem_yaw),
+        sin(target_pitch)
+    ];
+    p_tip = [
+        p_end[0] + dir_end[0] * nozzle_len,
+        p_end[1] + dir_end[1] * nozzle_len,
+        p_end[2] + dir_end[2] * nozzle_len
+    ];
+
+    // Sample centerline points from straight stub end through the curved sweep to the nozzle tip
+    center_pts = concat(
+        [for (i = [0 : steps])
+            let(
+                s = i / steps,
+                ap = pipe_arc_pos(s, rem_yaw, target_pitch, arc_len)
+            )
+            pipe_local_to_world([stub_len - 0.1 + ap[0], ap[1], ap[2]], start_angle_deg, y_pivot, port_yaw)
+        ],
+        [pipe_local_to_world([stub_len - 0.1 + p_tip[0], p_tip[1], p_tip[2]], start_angle_deg, y_pivot, port_yaw)]
+    );
+
+    // Offset each sample inward toward the housing center to sit on the inner pipe edge
+    edge_pts = [
+        for (p = center_pts)
+            let(
+                r = max(0.01, sqrt(p[0] * p[0] + p[1] * p[1])),
+                r_attach = max(0, r - outer_r + pipe_support_wall_t * 0.35),
+                scale_r = r_attach / r
+            )
+            [p[0] * scale_r, p[1] * scale_r, p[2]]
+    ];
+
+    for (i = [0 : len(edge_pts) - 2]) {
+        p0 = edge_pts[i];
+        p1 = edge_pts[i + 1];
+        z_top0 = max(0.2, p0[2]);
+        z_top1 = max(0.2, p1[2]);
+        if (p0[2] > -outer_r || p1[2] > -outer_r) {
+            hull() {
+                translate([p0[0], p0[1], 0])
+                    cylinder(h = z_top0, d = pipe_support_wall_t, $fn = 16);
+                translate([p1[0], p1[1], 0])
+                    cylinder(h = z_top1, d = pipe_support_wall_t, $fn = 16);
+            }
+        }
+    }
+}
+
 // ==========================================
 // Module 5: Flat-Bottom Housing Base, Top Lid & Assembly
 // ==========================================
@@ -1013,6 +1094,9 @@ module blower_housing_base(include_outer_lip = true) {
                     o_d = port_outer_d(p[1], b_d);
                     housing_export_port(p[0], [p[2], p[3]], b_d, is_outer = true, stub_len = stub_l, outer_d = o_d);
                     curved_outlet_pipe(p[0], [p[2], p[3]], b_d, is_outer = true, stub_len = stub_l, outer_d = o_d, nozzle_len = noz_l);
+                    if (pipe_support_wall_t > 0) {
+                        outlet_pipe_support_wall(p[0], [p[2], p[3]], b_d, stub_len = stub_l, outer_d = o_d, nozzle_len = noz_l);
+                    }
                 }
             }
             // Cut connecting pipes flush at housing bottom (z = 0) for flat-bed 3D printing
