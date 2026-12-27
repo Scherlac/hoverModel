@@ -1223,8 +1223,8 @@ module blower_housing() {
 module housing_print_parts() {
     blower_housing_base(include_outer_lip = true);
 
-    translate([r_imp_max * 2 + 46, 0, chamber_top_z])
-        rotate([180, 0, 0])
+    translate([r_imp_max * 2 + 46, 0, -chamber_top_z])
+        rotate([0, 0, 0])
             housing_top_lid_flat();
 }
 
